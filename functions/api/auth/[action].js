@@ -10,7 +10,7 @@ const regions = ["서울","부산","대구","인천","광주","대전","울산",
 const species = ["dog","cat","other"];
 const petAgeGroups = ["1세 미만","1~3세","4~7세","8~10세","11세 이상","모름"];
 
-export async function onRequest({ request, env, params }) {
+async function handleAuthRequest({ request, env, params }) {
   if (request.method !== "POST" && !(params.action === "me" && request.method === "GET")) return json({error:"Method not allowed"},405);
   const action = params.action;
   if (action === "me") {
@@ -89,4 +89,23 @@ export async function onRequest({ request, env, params }) {
   }
 
   return json({user:{id:user.id,email:user.email,display_name:user.display_name}},200,{ "Set-Cookie":sessionCookie(token) });
+}
+
+export async function onRequest(context) {
+  const requestId = crypto.randomUUID();
+  try {
+    return await handleAuthRequest(context);
+  } catch (error) {
+    console.error("Auth API unhandled error", {
+      requestId,
+      action: context?.params?.action || "unknown",
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined
+    });
+    return json(
+      { error: "인증 처리 중 서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.", requestId },
+      500,
+      { "X-Request-Id": requestId }
+    );
+  }
 }

@@ -5,7 +5,7 @@
       try { bookmarks = JSON.parse(localStorage.getItem(BOOKMARK_KEY)) || []; } catch (e) {}
 
       async function api(path, body) {
-        const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const r = await fetch(path, body === undefined ? { credentials: 'same-origin', cache: 'no-store' } : { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || '요청에 실패했습니다. (' + r.status + ')');
         return d;
@@ -263,6 +263,7 @@
         document.getElementById('authModalDescription').textContent = registering
           ? '이메일, 비밀번호, 닉네임을 입력하면 바로 가입할 수 있어요.'
           : '가입한 이메일과 비밀번호를 입력해 주세요.';
+        document.getElementById('nicknameInputWrap').classList.toggle('hidden', !registering);
         document.getElementById('loginNickname').classList.toggle('hidden', !registering);
         document.getElementById('loginNickname').required = registering;
         document.getElementById('signupProfileFields').classList.toggle('hidden', !registering);
@@ -340,6 +341,26 @@
           document.getElementById('detailBookmarkText').textContent = post.bookmarked ? '저장됨' : '저장하기';
         }
       }
+
+      // 입력값 확인 및 빠른 지우기: 비밀번호는 기본적으로 가리고 사용자가 직접 표시 전환
+      document.getElementById('togglePasswordVisibility').addEventListener('click', () => {
+        const input = document.getElementById('loginPassword');
+        const visible = input.type === 'password';
+        input.type = visible ? 'text' : 'password';
+        const button = document.getElementById('togglePasswordVisibility');
+        button.textContent = visible ? '숨기기' : '보기';
+        button.setAttribute('aria-pressed', String(visible));
+        input.focus();
+      });
+      document.querySelectorAll('[data-clear-input]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const input = document.getElementById(button.dataset.clearInput);
+          if (!input) return;
+          input.value = '';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.focus();
+        });
+      });
 
       // 이벤트 바인딩
       updateAuthUI();
