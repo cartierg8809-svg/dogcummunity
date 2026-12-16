@@ -59,6 +59,7 @@
       overflow: hidden;
     }
   </style>
+  <style>div:has(>#postAuthor),div:has(>#postTags),div:has(>#postImageInput){display:none}</style>
 </head>
 <body id="top" class="antialiased selection:bg-forest selection:text-white">
 
@@ -67,7 +68,7 @@
     <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
       <a href="#top" class="flex items-center gap-2.5 group">
         <div class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-forest shadow-sm ring-2 ring-white transition-transform group-hover:scale-105">
-          <img src="images/mascot-logo.png" alt="포근한 발자국 마스코트 구르미" class="h-full w-full object-cover bg-white" />
+          <img src="mascot-logo.png" alt="포근한 발자국 마스코트 구르미" class="h-full w-full object-cover bg-white" />
         </div>
         <div class="flex flex-col">
           <span class="text-lg font-bold tracking-tight text-ink">포근한 발자국</span>
@@ -139,9 +140,9 @@
 
           <div class="mt-6 flex items-center gap-3 text-sm text-muted">
             <div class="flex -space-x-2">
-              <img src="images/char-heart.jpg" alt="포메라니안 캐릭터" class="h-8 w-8 rounded-full object-cover ring-2 ring-cream" />
-              <img src="images/char-happy.jpg" alt="행복한 포메라니안" class="h-8 w-8 rounded-full object-cover ring-2 ring-cream" />
-              <img src="images/char-wink.jpg" alt="윙크하는 포메라니안" class="h-8 w-8 rounded-full object-cover ring-2 ring-cream" />
+              <img src="char-heart.jpg" alt="포메라니안 캐릭터" class="h-8 w-8 rounded-full object-cover ring-2 ring-cream" />
+              <img src="char-happy.jpg" alt="행복한 포메라니안" class="h-8 w-8 rounded-full object-cover ring-2 ring-cream" />
+              <img src="char-wink.jpg" alt="윙크하는 포메라니안" class="h-8 w-8 rounded-full object-cover ring-2 ring-cream" />
             </div>
             <span>🐶 강아지부터 🐱 고양이까지, 모든 가족을 환영해요</span>
           </div>
@@ -151,12 +152,12 @@
         <div class="lg:col-span-6">
           <div class="relative mx-auto max-w-xl">
             <div class="overflow-hidden rounded-[28px] border border-[#E2E0D5] bg-sage shadow-md">
-              <img src="images/hero-mascot.png" alt="햇살 드는 창가 쿠션 위에 앉아있는 포근한 발자국 마스코트 구르미" class="h-auto w-full object-cover" />
+              <img src="hero-mascot.png" alt="햇살 드는 창가 쿠션 위에 앉아있는 포근한 발자국 마스코트 구르미" class="h-auto w-full object-cover" />
             </div>
 
             <!-- 좌상단 플로팅 카드 -->
             <div class="absolute -left-2 top-4 flex items-center gap-2.5 rounded-2xl border border-[#EAE8DF] bg-white/95 px-3.5 py-2.5 shadow-md backdrop-blur sm:left-4 sm:top-5">
-              <img src="images/char-heart.jpg" alt="오늘의 팁" class="h-10 w-10 rounded-xl object-cover" />
+              <img src="char-heart.jpg" alt="오늘의 팁" class="h-10 w-10 rounded-xl object-cover" />
               <div>
                 <p class="text-[11px] font-semibold text-forest">오늘의 작은 팁</p>
                 <p class="text-xs font-bold text-ink">산책 후 발 닦기 &amp; 보습 🐾</p>
@@ -165,7 +166,7 @@
 
             <!-- 우하단 플로팅 카드 -->
             <div class="absolute -bottom-3 right-3 flex items-center gap-2.5 rounded-2xl border border-[#EAE8DF] bg-white/95 px-3.5 py-2.5 shadow-md backdrop-blur sm:bottom-5 sm:right-5">
-              <img src="images/char-wink.jpg" alt="산책 친구" class="h-10 w-10 rounded-xl object-cover" />
+              <img src="char-wink.jpg" alt="산책 친구" class="h-10 w-10 rounded-xl object-cover" />
               <div>
                 <p class="text-[11px] font-semibold text-forest">우리 동네 산책 친구</p>
                 <p class="text-xs font-bold text-ink">오늘도 함께 걸어요!</p>
@@ -312,7 +313,7 @@
 
         <!-- 검색 결과 없음 상태 -->
         <div id="emptyState" class="mt-8 hidden flex-col items-center justify-center rounded-3xl border border-sage-border bg-white px-6 py-12 text-center">
-          <img src="images/char-sleepy.jpg" alt="잠든 구르미" class="h-24 w-24 rounded-full object-cover shadow-sm" />
+          <img src="char-sleepy.jpg" alt="잠든 구르미" class="h-24 w-24 rounded-full object-cover shadow-sm" />
           <h3 class="mt-4 text-lg font-bold text-ink">조건에 맞는 이야기가 아직 없어요</h3>
           <p class="mt-1 text-sm text-muted">검색어를 바꾸거나 첫 번째 이야기를 직접 남겨보세요.</p>
           <button id="emptyWriteBtn" type="button" class="mt-5 rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-forest-dark">
@@ -343,7 +344,7 @@
             </div>
           </div>
           <div class="h-56 w-full overflow-hidden lg:col-span-5 lg:h-full">
-            <img src="images/banner-walk.png" alt="함께 산책하는 귀여운 포메라니안 친구들" class="h-full w-full object-cover" />
+            <img src="banner-walk.png" alt="함께 산책하는 귀여운 포메라니안 친구들" class="h-full w-full object-cover" />
           </div>
         </div>
       </div>
@@ -378,7 +379,7 @@
 
   <!-- 우측 하단 모바일/빠른 글쓰기 플로팅 버튼 -->
   <button id="fabWriteBtn" type="button" title="새 이야기 쓰기" class="fixed bottom-5 right-5 z-30 flex items-center gap-2 rounded-full bg-forest px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-105 hover:bg-forest-dark">
-    <img src="images/char-peeking.jpg" alt="구르미" class="h-7 w-7 rounded-full object-cover ring-2 ring-white" />
+    <img src="char-peeking.jpg" alt="구르미" class="h-7 w-7 rounded-full object-cover ring-2 ring-white" />
     <span>이야기 쓰기</span>
   </button>
 
@@ -387,7 +388,7 @@
     <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-xl sm:p-7">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <img src="images/char-happy.jpg" alt="구르미" class="h-9 w-9 rounded-full object-cover" />
+          <img src="char-happy.jpg" alt="구르미" class="h-9 w-9 rounded-full object-cover" />
           <h3 class="text-lg font-bold text-ink">우리 이야기 남기기</h3>
         </div>
         <button id="closeWriteModal" type="button" aria-label="닫기" class="rounded-full p-1.5 text-muted hover:bg-gray-100 hover:text-ink">✕</button>
@@ -406,7 +407,7 @@
           </div>
           <div>
             <label for="postAuthor" class="block text-xs font-semibold text-muted">작성자 닉네임</label>
-            <input id="postAuthor" type="text" required maxlength="20" placeholder="예: 구르미네" class="mt-1 w-full rounded-xl border border-[#DFDDD2] bg-cream px-3 py-2.5 text-sm text-ink focus:border-forest focus:outline-none" />
+            <input id="postAuthor" type="text" maxlength="20" placeholder="예: 구르미네" class="mt-1 w-full rounded-xl border border-[#DFDDD2] bg-cream px-3 py-2.5 text-sm text-ink focus:border-forest focus:outline-none" />
           </div>
         </div>
 
@@ -494,597 +495,18 @@
       </div>
       <p class="mt-2 text-xs leading-relaxed text-muted">사용하실 닉네임을 입력하면 글쓰기와 댓글 작성 시 자동으로 표시됩니다.</p>
       <form id="loginForm" class="mt-4 space-y-3">
-        <input id="loginNickname" type="text" required maxlength="20" placeholder="닉네임 (예: 구르미집사)" class="w-full rounded-xl border border-[#DFDDD2] bg-cream px-4 py-2.5 text-sm text-ink focus:border-forest focus:outline-none" />
+        <input id="loginEmail" type="email" required placeholder="이메일" class="w-full rounded-xl border border-[#DFDDD2] bg-cream px-4 py-2.5 text-sm text-ink focus:border-forest focus:outline-none" />
+        <input id="loginPassword" type="password" required minlength="10" maxlength="128" placeholder="비밀번호 (10자 이상)" class="w-full rounded-xl border border-[#DFDDD2] bg-cream px-4 py-2.5 text-sm text-ink focus:border-forest focus:outline-none" />
+        <input id="loginNickname" type="text" maxlength="40" placeholder="닉네임 (회원가입할 때만)" class="w-full rounded-xl border border-[#DFDDD2] bg-cream px-4 py-2.5 text-sm text-ink focus:border-forest focus:outline-none" />
         <button type="submit" class="w-full rounded-full bg-forest py-2.5 text-sm font-semibold text-white transition hover:bg-forest-dark">시작하기</button>
+        <button id="registerBtn" type="button" class="w-full text-xs font-semibold text-forest underline">처음이신가요? 위 3칸을 채우고 회원가입</button>
       </form>
     </div>
   </div>
 
   <!-- 알림 토스트 -->
-  <div id="toast" class="pointer-events-none fixed bottom-20 left-1/2 z-50 hidden -translate-x-1/2 rounded-full bg-ink px-5 py-2.5 text-xs font-semibold text-white shadow-lg sm:text-sm"></div>
+  <div id="toast" class="pointer-events-none fixed bottom-20 left-1/2 z-[60] hidden -translate-x-1/2 rounded-full bg-ink px-5 py-2.5 text-xs font-semibold text-white shadow-lg sm:text-sm"></div>
 
-  <script>
-    (function () {
-      const STORAGE_KEY = 'pogeun_posts_v2';
-      const USER_KEY = 'pogeun_user_v2';
-
-      const initialPosts = [
-        {
-          id: 'post-1',
-          category: '일상·놀이',
-          title: '소파 위 주황색 쿠션이 제일 좋은 우리 집 솜뭉치 구르미 🐾',
-          content: '저녁 산책 다녀와서 발 닦고 소파에 올라오더니 혀를 살짝 내밀고 멍 때리고 있어요. 포메라니안 특유의 풍성한 털 덕분에 보기만 해도 포근해지네요. 오늘도 모든 반려 가족분들 행복한 저녁 되세요!',
-          author: '구르미네',
-          date: '오늘 21:10',
-          tags: ['포메라니안', '일상', '구르미'],
-          image: 'images/post-sofa.jpg',
-          likes: 24,
-          liked: false,
-          bookmarked: false,
-          comments: [
-            { author: '해운대콩이', text: '혀 살짝 나온 게 너무 사랑스럽네요! 솜사탕 같아요 🥰' },
-            { author: '초코누나', text: '주황 쿠션이랑 털 색감이 찰떡이에요!' }
-          ]
-        },
-        {
-          id: 'post-2',
-          category: '건강·영양',
-          title: '마루 바닥 미끄럼 방지 매트 깔아준 뒤로 훨씬 편하게 자요',
-          content: '소형견은 슬개골 탈구 예방을 위해 바닥 환경이 정말 중요하더라고요. 거실에 논슬립 매트를 쫙 깔아줬더니 뛰놀 때도 안정적이고, 이렇게 바닥에 볼을 대고 푹 숙면을 취하네요.',
-          author: '포근한집사',
-          date: '어제',
-          tags: ['슬개골', '매트추천', '건강', '낮잠'],
-          image: 'images/post-nap.jpg',
-          likes: 31,
-          liked: false,
-          bookmarked: true,
-          comments: [
-            { author: '보리엄마', text: '맞아요, 매트 깔고 나서 아이 관절 걱정이 확 줄었어요.' }
-          ]
-        },
-        {
-          id: 'post-3',
-          category: '훈련·산책',
-          title: '산책 나가기 전 현관 앞에서 "기다려" 연습 성공했어요!',
-          content: '예전에는 하네스만 꺼내면 흥분해서 짖곤 했는데, 간식으로 차분하게 앉아서 기다리는 연습을 2주 정도 하니까 이제는 문 앞에서도 얌전히 눈을 맞추고 기다려줘요.',
-          author: '산책메이트',
-          date: '2일 전',
-          tags: ['산책', '기다려훈련', '포메라니안'],
-          image: 'images/post-sit.jpg',
-          likes: 19,
-          liked: false,
-          bookmarked: false,
-          comments: []
-        },
-        {
-          id: 'post-4',
-          category: '입양·생활팁',
-          title: '첫 반려견 맞이할 때 꼭 준비하면 좋은 기본 생활용품 5가지',
-          content: '1) 미끄럼 방지 매트, 2) 높이 조절 식기, 3) 푹신한 숨숨집이나 방석, 4) 강아지용 순한 발 세정제, 5) 응급 상황 대비 동물병원 연락처 메모! 처음 입양하실 때 참고해 보세요.',
-          author: '반려생활선배',
-          date: '3일 전',
-          tags: ['입양', '첫입양', '준비물', '생활팁'],
-          image: 'images/post-room.jpg',
-          likes: 42,
-          liked: false,
-          bookmarked: false,
-          comments: [
-            { author: '새내기보호자', text: '다음 주에 아이 데려오는데 정말 큰 도움 됐습니다! 저장해둘게요.' }
-          ]
-        }
-      ];
-
-      let posts = [];
-      let currentUser = '';
-      let activeCategory = '전체';
-      let searchQuery = '';
-      let sortBy = 'latest';
-      let savedOnly = false;
-      let currentDetailId = null;
-      let uploadedImageData = '';
-
-      function loadState() {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          posts = saved ? JSON.parse(saved) : initialPosts;
-          if (!Array.isArray(posts) || posts.length === 0) posts = initialPosts;
-          currentUser = localStorage.getItem(USER_KEY) || '';
-        } catch (e) {
-          posts = initialPosts;
-          currentUser = '';
-        }
-      }
-
-      function savePosts() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(posts));
-        } catch (e) {
-          // 저장 공간 제한 시 메모리 상태 유지
-        }
-      }
-
-      function saveUser(name) {
-        currentUser = name;
-        try {
-          if (name) localStorage.setItem(USER_KEY, name);
-          else localStorage.removeItem(USER_KEY);
-        } catch (e) {}
-        updateAuthUI();
-      }
-
-      function showToast(msg) {
-        const toast = document.getElementById('toast');
-        toast.textContent = msg;
-        toast.classList.remove('hidden');
-        clearTimeout(window.__toastTimer);
-        window.__toastTimer = setTimeout(() => {
-          toast.classList.add('hidden');
-        }, 2400);
-      }
-
-      function updateAuthUI() {
-        const authBtn = document.getElementById('authBtn');
-        const postAuthor = document.getElementById('postAuthor');
-        if (currentUser) {
-          authBtn.textContent = currentUser + '님';
-          if (postAuthor && !postAuthor.value) postAuthor.value = currentUser;
-        } else {
-          authBtn.textContent = '로그인';
-        }
-      }
-
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
-
-      function getFilteredPosts() {
-        let list = posts.slice();
-        if (activeCategory !== '전체') {
-          list = list.filter((p) => p.category === activeCategory);
-        }
-        if (savedOnly) {
-          list = list.filter((p) => p.bookmarked);
-        }
-        if (searchQuery.trim()) {
-          const q = searchQuery.trim().toLowerCase();
-          list = list.filter((p) => {
-            const haystack = [p.title, p.content, p.author, p.category, ...(p.tags || [])].join(' ').toLowerCase();
-            return haystack.includes(q);
-          });
-        }
-        if (sortBy === 'popular') {
-          list.sort((a, b) => b.likes - a.likes);
-        } else if (sortBy === 'comments') {
-          list.sort((a, b) => (b.comments?.length || 0) - (a.comments?.length || 0));
-        }
-        return list;
-      }
-
-      function createInFeedAdCard() {
-        const div = document.createElement('div');
-        div.className = 'ad-slot-box relative flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#B7C7BE] bg-white/60 p-6 text-center';
-        div.innerHTML = `
-          <span class="absolute left-4 top-4 rounded bg-[#E7ECE9] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">AD · 네이티브 광고</span>
-          <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-sage text-xl">🛍️</div>
-          <h3 class="text-sm font-bold text-ink">피드 맞춤 광고 영역</h3>
-          <p class="mt-1.5 max-w-[240px] text-xs leading-relaxed text-muted">게시글 카드와 자연스럽게 어우러지는 Google AdSense 인피드 광고 또는 펫 커머스 제휴 카드 슬롯입니다.</p>
-        `;
-        return div;
-      }
-
-      function renderPosts() {
-        const grid = document.getElementById('postsGrid');
-        const emptyState = document.getElementById('emptyState');
-        const filterStatus = document.getElementById('filterStatus');
-        const filterStatusText = document.getElementById('filterStatusText');
-        const clearSearchBtn = document.getElementById('clearSearchBtn');
-
-        clearSearchBtn.classList.toggle('hidden', !searchQuery.trim());
-
-        const filtered = getFilteredPosts();
-        const hasFilter = activeCategory !== '전체' || savedOnly || searchQuery.trim();
-        if (hasFilter) {
-          filterStatus.classList.remove('hidden');
-          filterStatus.classList.add('flex');
-          const parts = [];
-          if (activeCategory !== '전체') parts.push('주제: ' + activeCategory);
-          if (savedOnly) parts.push('저장한 글');
-          if (searchQuery.trim()) parts.push('검색어: "' + searchQuery.trim() + '"');
-          filterStatusText.textContent = parts.join(' · ') + ' — 총 ' + filtered.length + '개의 이야기';
-        } else {
-          filterStatus.classList.add('hidden');
-          filterStatus.classList.remove('flex');
-        }
-
-        grid.innerHTML = '';
-        if (filtered.length === 0) {
-          emptyState.classList.remove('hidden');
-          emptyState.classList.add('flex');
-          return;
-        }
-        emptyState.classList.add('hidden');
-        emptyState.classList.remove('flex');
-
-        filtered.forEach((post, idx) => {
-          const card = document.createElement('article');
-          card.className = 'group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-sage-border bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-forest/50 hover:shadow-md';
-          card.dataset.id = post.id;
-
-          const tagsHtml = (post.tags || []).slice(0, 3).map((t) => `<span class="rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
-          const imageHtml = post.image
-            ? `<div class="h-48 w-full overflow-hidden bg-sage"><img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.title)}" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" /></div>`
-            : '';
-
-          card.innerHTML = `
-            ${imageHtml}
-            <div class="flex flex-1 flex-col p-5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="rounded-full bg-sage px-2.5 py-0.5 text-[11px] font-semibold text-forest">${escapeHtml(post.category)}</span>
-                <span class="text-[11px] text-muted">${escapeHtml(post.date)}</span>
-              </div>
-              <h3 class="mt-2.5 line-clamp-2 text-base font-bold leading-snug text-ink group-hover:text-forest">${escapeHtml(post.title)}</h3>
-              <p class="mt-2 line-clamp-3 flex-1 text-xs leading-relaxed text-muted">${escapeHtml(post.content)}</p>
-              <div class="mt-3 flex flex-wrap gap-1.5">${tagsHtml}</div>
-              <div class="mt-4 flex items-center justify-between border-t border-[#F0EFE8] pt-3 text-xs text-muted">
-                <span class="font-semibold text-ink">${escapeHtml(post.author)}</span>
-                <div class="flex items-center gap-3">
-                  <button type="button" data-action="like" data-id="${post.id}" class="inline-flex items-center gap-1 transition hover:text-forest ${post.liked ? 'font-bold text-rose-500' : ''}">
-                    <span>${post.liked ? '❤️' : '🤍'}</span>
-                    <span>${post.likes}</span>
-                  </button>
-                  <span class="inline-flex items-center gap-1">
-                    <span>💬</span>
-                    <span>${post.comments?.length || 0}</span>
-                  </span>
-                  <button type="button" data-action="bookmark" data-id="${post.id}" aria-label="저장" class="transition hover:text-forest ${post.bookmarked ? 'text-forest' : ''}">
-                    ${post.bookmarked ? '🔖' : '📑'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          `;
-          grid.appendChild(card);
-
-          // 3번째 카드 뒤에 인피드 광고 슬롯 1개 삽입
-          if (idx === 2) {
-            grid.appendChild(createInFeedAdCard());
-          }
-        });
-
-        // 게시글이 3개 미만일 때도 피드 끝에 광고 슬롯 표시
-        if (filtered.length > 0 && filtered.length < 3) {
-          grid.appendChild(createInFeedAdCard());
-        }
-      }
-
-      function updateCategoryTabsUI() {
-        document.querySelectorAll('.cat-tab').forEach((btn) => {
-          const active = btn.dataset.cat === activeCategory;
-          btn.className = active
-            ? 'cat-tab rounded-full bg-forest px-4 py-1.5 text-xs font-semibold text-white transition sm:text-sm'
-            : 'cat-tab rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-muted transition hover:text-forest sm:text-sm';
-        });
-      }
-
-      function openWriteModal() {
-        const modal = document.getElementById('writeModal');
-        if (currentUser) document.getElementById('postAuthor').value = currentUser;
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-
-      function closeWriteModal() {
-        const modal = document.getElementById('writeModal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-
-      function openDetailModal(id) {
-        const post = posts.find((p) => p.id === id);
-        if (!post) return;
-        currentDetailId = id;
-
-        const imgWrap = document.getElementById('detailImageWrap');
-        const img = document.getElementById('detailImage');
-        if (post.image) {
-          img.src = post.image;
-          imgWrap.classList.remove('hidden');
-        } else {
-          imgWrap.classList.add('hidden');
-        }
-
-        document.getElementById('detailCategory').textContent = post.category;
-        document.getElementById('detailTitle').textContent = post.title;
-        document.getElementById('detailAuthor').textContent = post.author;
-        document.getElementById('detailDate').textContent = post.date;
-        document.getElementById('detailContent').textContent = post.content;
-
-        const tagsWrap = document.getElementById('detailTags');
-        tagsWrap.innerHTML = (post.tags || []).map((t) => `<span class="rounded-full bg-cream px-3 py-1 text-xs font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
-
-        document.getElementById('detailLikeCount').textContent = post.likes;
-        document.getElementById('detailBookmarkText').textContent = post.bookmarked ? '저장됨' : '저장하기';
-
-        const commentsList = document.getElementById('detailCommentsList');
-        const comments = post.comments || [];
-        document.getElementById('detailCommentCount').textContent = comments.length;
-        commentsList.innerHTML = comments.length
-          ? comments.map((c) => `<li class="rounded-2xl bg-cream px-4 py-2.5 text-xs sm:text-sm"><span class="font-bold text-ink">${escapeHtml(c.author)}</span> <span class="ml-1.5 text-ink/90">${escapeHtml(c.text)}</span></li>`).join('')
-          : '<li class="text-xs text-muted">아직 댓글이 없어요. 첫 댓글을 남겨보세요!</li>';
-
-        const modal = document.getElementById('detailModal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-
-      function closeDetailModal() {
-        const modal = document.getElementById('detailModal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-        currentDetailId = null;
-      }
-
-      function toggleLike(id) {
-        const post = posts.find((p) => p.id === id);
-        if (!post) return;
-        post.liked = !post.liked;
-        post.likes += post.liked ? 1 : -1;
-        savePosts();
-        renderPosts();
-        if (currentDetailId === id) {
-          document.getElementById('detailLikeCount').textContent = post.likes;
-        }
-      }
-
-      function toggleBookmark(id) {
-        const post = posts.find((p) => p.id === id);
-        if (!post) return;
-        post.bookmarked = !post.bookmarked;
-        savePosts();
-        renderPosts();
-        showToast(post.bookmarked ? '이야기를 저장했어요 🔖' : '저장을 해제했어요');
-        if (currentDetailId === id) {
-          document.getElementById('detailBookmarkText').textContent = post.bookmarked ? '저장됨' : '저장하기';
-        }
-      }
-
-      // 이벤트 바인딩
-      loadState();
-      updateAuthUI();
-      updateCategoryTabsUI();
-      renderPosts();
-
-      document.getElementById('mobileMenuBtn').addEventListener('click', () => {
-        document.getElementById('mobileMenu').classList.toggle('hidden');
-      });
-      document.querySelectorAll('.mobile-nav-link').forEach((link) => {
-        link.addEventListener('click', () => {
-          document.getElementById('mobileMenu').classList.add('hidden');
-        });
-      });
-
-      ['headerWriteBtn', 'mobileWriteBtn', 'heroWriteBtn', 'communityWriteBtn', 'emptyWriteBtn', 'bannerJoinBtn', 'fabWriteBtn'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('click', () => {
-          document.getElementById('mobileMenu').classList.add('hidden');
-          openWriteModal();
-        });
-      });
-
-      document.getElementById('closeWriteModal').addEventListener('click', closeWriteModal);
-      document.getElementById('cancelWriteBtn').addEventListener('click', closeWriteModal);
-      document.getElementById('closeDetailModal').addEventListener('click', closeDetailModal);
-
-      document.getElementById('writeModal').addEventListener('click', (e) => {
-        if (e.target.id === 'writeModal') closeWriteModal();
-      });
-      document.getElementById('detailModal').addEventListener('click', (e) => {
-        if (e.target.id === 'detailModal') closeDetailModal();
-      });
-      document.getElementById('loginModal').addEventListener('click', (e) => {
-        if (e.target.id === 'loginModal') {
-          e.target.classList.add('hidden');
-          e.target.classList.remove('flex');
-        }
-      });
-
-      document.getElementById('authBtn').addEventListener('click', () => {
-        if (currentUser) {
-          saveUser('');
-          showToast('로그아웃 되었어요.');
-        } else {
-          const modal = document.getElementById('loginModal');
-          modal.classList.remove('hidden');
-          modal.classList.add('flex');
-        }
-      });
-      document.getElementById('closeLoginModal').addEventListener('click', () => {
-        const modal = document.getElementById('loginModal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      });
-      document.getElementById('loginForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const nick = document.getElementById('loginNickname').value.trim();
-        if (!nick) return;
-        saveUser(nick);
-        const modal = document.getElementById('loginModal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-        showToast(nick + '님, 환영해요! 🐾');
-      });
-
-      document.getElementById('searchForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        searchQuery = document.getElementById('searchInput').value;
-        renderPosts();
-        document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
-      });
-
-      document.getElementById('searchInput').addEventListener('input', (e) => {
-        searchQuery = e.target.value;
-        renderPosts();
-      });
-
-      document.getElementById('clearSearchBtn').addEventListener('click', () => {
-        searchQuery = '';
-        document.getElementById('searchInput').value = '';
-        renderPosts();
-      });
-
-      document.querySelectorAll('.quick-tag').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          searchQuery = btn.dataset.keyword;
-          document.getElementById('searchInput').value = searchQuery;
-          renderPosts();
-          document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
-        });
-      });
-
-      document.querySelectorAll('.topic-card').forEach((card) => {
-        card.addEventListener('click', () => {
-          activeCategory = card.dataset.category;
-          updateCategoryTabsUI();
-          renderPosts();
-          document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
-        });
-      });
-
-      document.getElementById('viewAllTopicsBtn').addEventListener('click', () => {
-        activeCategory = '전체';
-        updateCategoryTabsUI();
-        renderPosts();
-        document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
-      });
-
-      document.querySelectorAll('.cat-tab').forEach((tab) => {
-        tab.addEventListener('click', () => {
-          activeCategory = tab.dataset.cat;
-          updateCategoryTabsUI();
-          renderPosts();
-        });
-      });
-
-      document.getElementById('savedOnlyBtn').addEventListener('click', (e) => {
-        savedOnly = !savedOnly;
-        e.currentTarget.classList.toggle('border-forest', savedOnly);
-        e.currentTarget.classList.toggle('text-forest', savedOnly);
-        e.currentTarget.classList.toggle('bg-sage', savedOnly);
-        renderPosts();
-      });
-
-      document.getElementById('sortSelect').addEventListener('change', (e) => {
-        sortBy = e.target.value;
-        renderPosts();
-      });
-
-      document.getElementById('resetAllFiltersBtn').addEventListener('click', () => {
-        activeCategory = '전체';
-        searchQuery = '';
-        savedOnly = false;
-        document.getElementById('searchInput').value = '';
-        const savedBtn = document.getElementById('savedOnlyBtn');
-        savedBtn.classList.remove('border-forest', 'text-forest', 'bg-sage');
-        updateCategoryTabsUI();
-        renderPosts();
-      });
-
-      document.getElementById('postsGrid').addEventListener('click', (e) => {
-        const actionBtn = e.target.closest('button[data-action]');
-        if (actionBtn) {
-          e.stopPropagation();
-          const { action, id } = actionBtn.dataset;
-          if (action === 'like') toggleLike(id);
-          if (action === 'bookmark') toggleBookmark(id);
-          return;
-        }
-        const card = e.target.closest('article[data-id]');
-        if (card) {
-          openDetailModal(card.dataset.id);
-        }
-      });
-
-      document.getElementById('detailLikeBtn').addEventListener('click', () => {
-        if (currentDetailId) toggleLike(currentDetailId);
-      });
-      document.getElementById('detailBookmarkBtn').addEventListener('click', () => {
-        if (currentDetailId) toggleBookmark(currentDetailId);
-      });
-
-      document.getElementById('commentForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        if (!currentDetailId) return;
-        const input = document.getElementById('commentInput');
-        const text = input.value.trim();
-        if (!text) return;
-        const post = posts.find((p) => p.id === currentDetailId);
-        if (!post) return;
-        post.comments = post.comments || [];
-        post.comments.push({ author: currentUser || '이웃집사', text });
-        input.value = '';
-        savePosts();
-        renderPosts();
-        openDetailModal(currentDetailId);
-        showToast('댓글을 남겼어요 💬');
-      });
-
-      document.getElementById('postImageInput').addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (!file) {
-          uploadedImageData = '';
-          document.getElementById('imagePreviewWrap').classList.add('hidden');
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = () => {
-          uploadedImageData = reader.result;
-          document.getElementById('imagePreview').src = uploadedImageData;
-          document.getElementById('imagePreviewWrap').classList.remove('hidden');
-        };
-        reader.readAsDataURL(file);
-      });
-
-      document.getElementById('writeForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const category = document.getElementById('postCategory').value;
-        const author = document.getElementById('postAuthor').value.trim() || '이웃집사';
-        const title = document.getElementById('postTitle').value.trim();
-        const content = document.getElementById('postContent').value.trim();
-        const tagsRaw = document.getElementById('postTags').value;
-        const tags = tagsRaw.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean);
-
-        const newPost = {
-          id: 'post-' + Date.now(),
-          category,
-          title,
-          content,
-          author,
-          date: '방금 전',
-          tags: tags.length ? tags : [category.split('·')[0]],
-          image: uploadedImageData || '',
-          likes: 1,
-          liked: true,
-          bookmarked: false,
-          comments: []
-        };
-
-        posts.unshift(newPost);
-        savePosts();
-        activeCategory = '전체';
-        updateCategoryTabsUI();
-        renderPosts();
-        closeWriteModal();
-        e.target.reset();
-        uploadedImageData = '';
-        document.getElementById('imagePreviewWrap').classList.add('hidden');
-        showToast('소중한 이야기가 등록되었어요! 🐾');
-      });
-    })();
-  </script>
+  <script src="/app.js"></script>
 </body>
 </html>
