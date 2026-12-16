@@ -262,7 +262,20 @@
       async function auth(action) {
         const value = (id) => document.getElementById(id).value;
         try {
-          const d = await api('/api/auth/' + action, { email: value('loginEmail'), password: value('loginPassword'), displayName: value('loginNickname') });
+          const payload = { email: value('loginEmail'), password: value('loginPassword') };
+          if (action === 'register') {
+            payload.displayName = value('loginNickname');
+            payload.demographicsConsent = document.getElementById('profileConsent').checked;
+            payload.ageGroup = value('profileAge');
+            payload.gender = value('profileGender');
+            payload.occupation = value('profileOccupation');
+            payload.region = value('profileRegion');
+            payload.petName = value('petName');
+            payload.petSpecies = value('petSpecies');
+            payload.petBreed = value('petBreed');
+            payload.petAgeGroup = value('petAge');
+          }
+          const d = await api('/api/auth/' + action, payload);
           currentUser = d.user.display_name;
           updateAuthUI();
           document.getElementById('loginForm').reset();
