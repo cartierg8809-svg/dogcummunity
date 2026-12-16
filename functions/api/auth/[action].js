@@ -19,7 +19,7 @@ export async function onRequest({ request, env, params }) {
   }
   if (action === "logout") {
     const cookie = request.headers.get("Cookie") || "";
-    const match = cookie.match(/(?:^|;\\s*)__Host-dog_session=([^;]+)/);
+    const match = cookie.match(/(?:^|;\s*)__Host-dog_session=([^;]+)/);
     if (match) {
       const token = decodeURIComponent(match[1]);
       await env.DB.prepare("DELETE FROM sessions WHERE id_hash=?").bind(await sha256(token)).run();
@@ -31,7 +31,7 @@ export async function onRequest({ request, env, params }) {
   try { body = await request.json(); } catch { return json({error:"올바른 JSON 요청이 아닙니다."},400); }
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254 || password.length < 10 || password.length > 128) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length < 10 || password.length > 128) {
     return json({error:"올바른 이메일과 10~128자의 비밀번호를 입력해 주세요."},400);
   }
 
