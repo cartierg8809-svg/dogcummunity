@@ -1,0 +1,7 @@
+# Bind the production D1 database in Cloudflare Pages settings.
+# Create the database only after reviewing and applying migrations/0001_initial.sql.
+[[d1_databases]]
+binding = "DB"
+database_name = "dogcommunity-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
