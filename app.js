@@ -258,6 +258,7 @@
       function setAuthMode(mode) {
         authMode = mode === 'register' ? 'register' : 'login';
         const registering = authMode === 'register';
+        showAuthMessage('');
         document.getElementById('authModalTitle').textContent = registering ? '새 계정 만들기' : '로그인';
         document.getElementById('authModalDescription').textContent = registering
           ? '이메일, 비밀번호, 닉네임을 입력하면 바로 가입할 수 있어요.'
@@ -278,10 +279,24 @@
         document.getElementById('loginEmail').focus();
       }
 
+      function showAuthMessage(message, isError = true) {
+        const el = document.getElementById('authMessage');
+        el.textContent = message;
+        el.classList.toggle('hidden', !message);
+        el.classList.toggle('text-red-700', isError);
+        el.classList.toggle('text-forest', !isError);
+      }
+
       async function auth(action) {
-        const value = (id) => document.getElementById(id).value;
+        const value = (id) => document.getElementById(id).value.trim();
+        const submit = document.getElementById('authSubmitBtn');
+        const originalText = action === 'register' ? '회원가입 완료' : '로그인';
+        if (submit.disabled) return;
+        submit.disabled = true;
+        submit.textContent = '처리 중...';
+        showAuthMessage('');
         try {
-          const payload = { email: value('loginEmail'), password: value('loginPassword') };
+          const payload = { email: value('loginEmail'), password: document.getElementById('loginPassword').value };
           if (action === 'register') {
             payload.displayName = value('loginNickname');
             payload.demographicsConsent = document.getElementById('profileConsent').checked;
@@ -290,20 +305,27 @@
             payload.occupation = value('profileOccupation');
             payload.region = value('profileRegion');
             payload.petName = value('petName');
-            payload.petSpecies = value('petSpecies');
+            payload.petSpecies = document.getElementById('petSpecies').value;
             payload.petBreed = value('petBreed');
-            payload.petAgeGroup = value('petAge');
+            payload.petAgeGroup = document.getElementById('petAge').value;
           }
           const d = await api('/api/auth/' + action, payload);
+          if (!d.user || !d.user.display_name) throw new Error('서버 응답을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
           currentUser = d.user.display_name;
           updateAuthUI();
           document.getElementById('loginForm').reset();
           setAuthMode('login');
+          showAuthMessage('');
           const modal = document.getElementById('loginModal');
           modal.classList.add('hidden');
           modal.classList.remove('flex');
           showToast(currentUser + '님, 환영해요! 🐾');
-        } catch (e) { showToast(e.message); }
+        } catch (e) {
+          showAuthMessage(e.message || '회원가입 요청을 처리하지 못했습니다.');
+        } finally {
+          submit.disabled = false;
+          submit.textContent = authMode === 'register' ? '회원가입 완료' : '로그인';
+        }
       }
 
       function toggleBookmark(id) {

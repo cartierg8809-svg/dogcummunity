@@ -36,6 +36,11 @@ export async function onRequest({ request, env, params }) {
   }
 
   let user;
+  const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = [...tokenBytes].map(v=>v.toString(16).padStart(2,"0")).join("");
+  const sessionHash = await sha256(token);
+  const expiresAt = Math.floor(Date.now()/1000) + SESSION_SECONDS;
+
   if (action === "register") {
     const displayName = String(body.displayName || "").trim().slice(0,40);
     if (displayName.length < 2) return json({error:"닉네임은 2자 이상 입력해 주세요."},400);
@@ -51,32 +56,37 @@ export async function onRequest({ request, env, params }) {
     const petName = consent ? String(body.petName || "").trim().slice(0,40) : "";
     const petSpecies = consent ? oneOf(body.petSpecies, species) : null;
     const petBreed = consent ? String(body.petBreed || "").trim().slice(0,60) : "";
-    const petAgeGroup = consent ? oneOf(body.petAgeGroup, petAgeGroups) : null;
 
+    // 회원·프로필·반려동물·세션을 하나의 D1 batch로 저장해 중간 실패 시
+    // 계정만 생성되고 가입은 실패하는 불완전 상태를 방지합니다.
+    const statements = [
+      env.DB.prepare("INSERT INTO users(id,email,password_hash,display_name) VALUES(?,?,?,?)")
+        .bind(user.id,email,await hashPassword(password),displayName),
+      env.DB.prepare("INSERT INTO member_profiles(user_id,age_group,gender,occupation,region,demographics_consent) VALUES(?,?,?,?,?,?)")
+        .bind(user.id,ageGroup,gender,occupation,region,consent ? 1 : 0)
+    ];
+    if (petName && petSpecies) {
+      statements.push(env.DB.prepare("INSERT INTO pets(id,user_id,name,species,breed) VALUES(?,?,?,?,?)")
+        .bind(id(),user.id,petName,petSpecies,petBreed || null));
+    }
+    statements.push(env.DB.prepare("INSERT INTO sessions(id_hash,user_id,expires_at) VALUES(?,?,?)")
+      .bind(sessionHash,user.id,expiresAt));
     try {
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO users(id,email,password_hash,display_name) VALUES(?,?,?,?)")
-          .bind(user.id,email,await hashPassword(password),displayName),
-        env.DB.prepare("INSERT INTO member_profiles(user_id,age_group,gender,occupation,region,demographics_consent) VALUES(?,?,?,?,?,?)")
-          .bind(user.id,ageGroup,gender,occupation,region,consent ? 1 : 0)
-      ]);
-      if (petName && petSpecies) {
-        await env.DB.prepare("INSERT INTO pets(id,user_id,name,species,breed,bio) VALUES(?,?,?,?,?,?)")
-          .bind(id(),user.id,petName,petSpecies,petBreed || null,petAgeGroup || null).run();
-      }
-    } catch {
-      return json({error:"회원가입을 완료하지 못했습니다. 다시 시도해 주세요."},500);
+      await env.DB.batch(statements);
+    } catch (error) {
+      console.error("Registration transaction failed:", error);
+      const duplicate = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first().catch(() => null);
+      if (duplicate) return json({error:"이미 가입된 이메일입니다."},409);
+      return json({error:"회원가입 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."},500);
     }
   } else if (action === "login") {
     user = await env.DB.prepare("SELECT id,email,display_name,password_hash FROM users WHERE email=?").bind(email).first();
     if (!user || !(await verifyPassword(password,user.password_hash))) return json({error:"이메일 또는 비밀번호를 확인해 주세요."},401);
+    await env.DB.prepare("INSERT INTO sessions(id_hash,user_id,expires_at) VALUES(?,?,?)")
+      .bind(sessionHash,user.id,expiresAt).run();
   } else {
     return json({error:"Not found"},404);
   }
 
-  const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
-  const token = [...tokenBytes].map(v=>v.toString(16).padStart(2,"0")).join("");
-  await env.DB.prepare("INSERT INTO sessions(id_hash,user_id,expires_at) VALUES(?,?,?)")
-    .bind(await sha256(token),user.id,Math.floor(Date.now()/1000)+SESSION_SECONDS).run();
   return json({user:{id:user.id,email:user.email,display_name:user.display_name}},200,{ "Set-Cookie":sessionCookie(token) });
 }
