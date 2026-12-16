@@ -253,10 +253,29 @@
         } catch (e) { showToast(e.message); }
       }
 
-      function openLogin() {
+      let authMode = 'login';
+
+      function setAuthMode(mode) {
+        authMode = mode === 'register' ? 'register' : 'login';
+        const registering = authMode === 'register';
+        document.getElementById('authModalTitle').textContent = registering ? '새 계정 만들기' : '로그인';
+        document.getElementById('authModalDescription').textContent = registering
+          ? '이메일, 비밀번호, 닉네임을 입력하면 바로 가입할 수 있어요.'
+          : '가입한 이메일과 비밀번호를 입력해 주세요.';
+        document.getElementById('loginNickname').classList.toggle('hidden', !registering);
+        document.getElementById('loginNickname').required = registering;
+        document.getElementById('signupProfileFields').classList.toggle('hidden', !registering);
+        document.getElementById('authSubmitBtn').textContent = registering ? '회원가입 완료' : '로그인';
+        document.getElementById('loginPassword').autocomplete = registering ? 'new-password' : 'current-password';
+        document.getElementById('registerBtn').textContent = registering ? '이미 계정이 있나요? 로그인' : '처음이신가요? 회원가입';
+      }
+
+      function openLogin(mode = 'login') {
+        setAuthMode(mode);
         const modal = document.getElementById('loginModal');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+        document.getElementById('loginEmail').focus();
       }
 
       async function auth(action) {
@@ -279,6 +298,7 @@
           currentUser = d.user.display_name;
           updateAuthUI();
           document.getElementById('loginForm').reset();
+          setAuthMode('login');
           const modal = document.getElementById('loginModal');
           modal.classList.add('hidden');
           modal.classList.remove('flex');
@@ -355,10 +375,12 @@
       });
       document.getElementById('loginForm').addEventListener('submit', (e) => {
         e.preventDefault();
-        auth('login');
+        const form = e.currentTarget;
+        if (!form.reportValidity()) return;
+        auth(authMode);
       });
       document.getElementById('registerBtn').addEventListener('click', () => {
-        if (document.getElementById('loginForm').reportValidity()) auth('register');
+        setAuthMode(authMode === 'login' ? 'register' : 'login');
       });
 
       document.getElementById('searchForm').addEventListener('submit', (e) => {
