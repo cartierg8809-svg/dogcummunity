@@ -68,7 +68,7 @@ export async function onRequest({ request, env }) {
   const postStmt = env.DB.prepare(postSql);
   const posts = postQ
     ? await postStmt.bind(`%${postQ}%`, `%${postQ}%`, `%${postQ}%`).all()
-    : await postStmt.bind().all();
+    : await postStmt.all();
 
   const recentReports = await env.DB.prepare(`SELECT r.id, r.reason, r.created_at, r.post_id, p.title,
     reporter.display_name AS reporter_name
