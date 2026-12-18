@@ -83,7 +83,7 @@
       title: '포근한 발자국 커뮤니티, 이렇게 이용해 보세요',
       author: '포근한 발자국',
       date: '2026. 12. 13.',
-      image: 'banner-walk.png',
+      image: 'banner-walk.jpg',
       tags: ['안내', '이용방법', '커뮤니티'],
       likes: 0,
       commentCount: 0,
@@ -109,6 +109,7 @@
   let dbPosts = [];
   let posts = [];
   let currentUser = '';
+  let isAdmin = false;
   let activeCategory = '전체';
   let searchQuery = '';
   let sortBy = 'latest';
@@ -164,6 +165,16 @@
     } else {
       authBtn.textContent = '로그인';
       authBtn.title = '';
+    }
+    const adminLink = document.getElementById('adminLink');
+    if (adminLink) {
+      adminLink.classList.toggle('hidden', !isAdmin);
+      adminLink.classList.toggle('inline-flex', isAdmin);
+    }
+    const mobileAdminLink = document.getElementById('mobileAdminLink');
+    if (mobileAdminLink) {
+      mobileAdminLink.classList.toggle('hidden', !isAdmin);
+      mobileAdminLink.classList.toggle('flex', isAdmin);
     }
   }
 
@@ -446,6 +457,7 @@
       const d = await api('/api/auth/' + action, payload);
       if (!d.user || !d.user.display_name) throw new Error('서버 응답을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       currentUser = d.user.display_name;
+      isAdmin = !!d.isAdmin;
       updateAuthUI();
       document.getElementById('loginForm').reset();
       setAuthMode('login');
@@ -563,7 +575,7 @@
     const mq = window.matchMedia('(display-mode: standalone)');
     if (mq.addEventListener) mq.addEventListener('change', updateInstallUI);
   }
-  api('/api/auth/me').then((d) => { currentUser = d.user ? d.user.display_name : ''; updateAuthUI(); }).catch(() => {});
+  api('/api/auth/me').then((d) => { currentUser = d.user ? d.user.display_name : ''; isAdmin = !!d.isAdmin; updateAuthUI(); }).catch(() => {});
   buildPosts();
   renderPosts();
   loadPosts();
@@ -617,6 +629,7 @@
     try {
       await api('/api/auth/logout', {});
       currentUser = '';
+      isAdmin = false;
       updateAuthUI();
       showToast('로그아웃 되었어요.');
     } catch (e) { showToast(e.message); }

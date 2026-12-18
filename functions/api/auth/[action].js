@@ -1,4 +1,4 @@
-import { hashPassword, verifyPassword, sha256, sessionCookie, currentUser, SESSION_SECONDS } from "../../_lib/auth.js";
+import { hashPassword, verifyPassword, sha256, sessionCookie, currentUser, isAdminUser, SESSION_SECONDS } from "../../_lib/auth.js";
 
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), { status, headers: { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store", ...headers } });
 const id = () => crypto.randomUUID();
@@ -15,7 +15,7 @@ async function handleAuthRequest({ request, env, params }) {
   const action = params.action;
   if (action === "me") {
     const user = await currentUser(request, env);
-    return json({ user });
+    return json({ user, isAdmin: isAdminUser(user, env) });
   }
   if (action === "logout") {
     const cookie = request.headers.get("Cookie") || "";
@@ -88,7 +88,7 @@ async function handleAuthRequest({ request, env, params }) {
     return json({error:"Not found"},404);
   }
 
-  return json({user:{id:user.id,email:user.email,display_name:user.display_name}},200,{ "Set-Cookie":sessionCookie(token) });
+  return json({user:{id:user.id,email:user.email,display_name:user.display_name},isAdmin:isAdminUser(user,env)},200,{ "Set-Cookie":sessionCookie(token) });
 }
 
 export async function onRequest(context) {

@@ -89,6 +89,10 @@
           <span>✏️</span>
           <span>글쓰기</span>
         </button>
+        <a id="adminLink" href="/admin.html" class="hidden items-center gap-1.5 rounded-full border border-forest/30 bg-sage px-3 py-2 text-sm font-semibold text-forest transition hover:border-forest hover:bg-white" title="관리자 대시보드">
+          <span aria-hidden="true">⚙️</span>
+          <span class="hidden sm:inline">관리자</span>
+        </a>
         <button id="authBtn" type="button" class="rounded-full bg-forest px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-dark">
           로그인
         </button>
@@ -104,6 +108,10 @@
         <a href="#topics" class="mobile-nav-link rounded-lg px-3 py-2 hover:bg-sage">정보 둘러보기</a>
         <a href="#community" class="mobile-nav-link rounded-lg px-3 py-2 hover:bg-sage">이야기 나눔</a>
         <a href="#about" class="mobile-nav-link rounded-lg px-3 py-2 hover:bg-sage">커뮤니티 소개</a>
+        <a id="mobileAdminLink" href="/admin.html" class="hidden items-center justify-center gap-1.5 rounded-full border border-forest/30 bg-white px-4 py-2.5 text-sm font-semibold text-forest">
+          <span aria-hidden="true">⚙️</span>
+          <span>관리자 대시보드</span>
+        </a>
         <button id="mobileWriteBtn" type="button" class="mt-1 flex items-center justify-center gap-1.5 rounded-full bg-forest px-4 py-2.5 text-sm font-semibold text-white">
           <span>✏️</span>
           <span>우리 이야기 쓰기</span>
@@ -331,7 +339,7 @@
             </div>
           </div>
           <div class="h-56 w-full overflow-hidden lg:col-span-5 lg:h-full">
-            <img src="banner-walk.png" alt="함께 산책하는 귀여운 포메라니안 친구들" class="h-full w-full object-cover" />
+            <img src="banner-walk.jpg" alt="푸른 잔디 산책길을 즐겁게 걷는 흰 포메라니안 뮤즈" class="h-full w-full object-cover" />
           </div>
         </div>
       </div>

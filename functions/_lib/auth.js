@@ -28,6 +28,19 @@ export function cookieValue(request, name) {
 export function sessionCookie(token, maxAge = SESSION_SECONDS) {
   return `__Host-dog_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
+// 관리자 이메일 목록: ADMIN_EMAILS(쉼표 구분) · ADMIN_EMAIL 환경변수와 기본 관리자 이메일을 합쳐서 판단합니다.
+const DEFAULT_ADMIN_EMAILS = ["cartierg8809@gmail.com"];
+export function adminEmails(env) {
+  const raw = [env?.ADMIN_EMAILS || "", env?.ADMIN_EMAIL || ""]
+    .join(",")
+    .split(/[,;\s]+/)
+    .map(v => v.trim().toLowerCase())
+    .filter(Boolean);
+  return new Set([...DEFAULT_ADMIN_EMAILS, ...raw]);
+}
+export function isAdminUser(user, env) {
+  return !!(user && user.email && adminEmails(env).has(String(user.email).trim().toLowerCase()));
+}
 export async function currentUser(request, env) {
   const token = cookieValue(request, "__Host-dog_session");
   if (!token) return null;

@@ -2,7 +2,7 @@
  * - 정적 에셋은 캐시해서 앱처럼 빠르게 열 수 있게 합니다.
  * - /api/* 요청은 절대 캐시하지 않고 항상 네트워크로 전달합니다.
  */
-const CACHE_NAME = 'pogeun-static-v1';
+const CACHE_NAME = 'pogeun-static-v2';
 
 const CORE_ASSETS = [
   '/',
@@ -21,7 +21,8 @@ const CORE_ASSETS = [
   '/char-sleepy.jpg',
   '/char-wink.jpg',
   '/hero-mascot.png',
-  '/banner-walk.png',
+  '/banner-walk.jpg',
+  '/admin.html',
   '/post-nap.jpg',
   '/post-room.jpg',
   '/post-sit.jpg',
@@ -75,7 +76,7 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         try {
           const response = await fetch(request);
-          if (response && response.ok) {
+          if (response && response.ok && (url.pathname === '/' || url.pathname === '/index.html')) {
             const cache = await caches.open(CACHE_NAME);
             cache.put('/index.html', response.clone());
           }
