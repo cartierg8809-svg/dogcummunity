@@ -1,556 +1,776 @@
+(function () {
+  const BOOKMARK_KEY = 'pogeun_bookmarks';
+  let bookmarks = [];
+  try { bookmarks = JSON.parse(localStorage.getItem(BOOKMARK_KEY)) || []; } catch (e) {}
 
-    (function () {
-      const BOOKMARK_KEY = 'pogeun_bookmarks';
-      let bookmarks = [];
-      try { bookmarks = JSON.parse(localStorage.getItem(BOOKMARK_KEY)) || []; } catch (e) {}
+  // 실제 DB에 글이 아직 없어도 커뮤니티가 비어 보이지 않도록 보여주는 안내용 예시 글
+  const SAMPLE_POSTS = [
+    {
+      id: 'guide-sleep',
+      category: '일상·놀이',
+      title: '낮잠 자는 우리 아이, 편안한 수면 환경 만들어 주기',
+      author: '포근한 발자국',
+      date: '2026. 12. 17.',
+      image: 'post-nap.jpg',
+      tags: ['포메라니안', '낮잠', '수면'],
+      likes: 0,
+      commentCount: 0,
+      content:
+        '우리 아이가 바닥에서 낮잠을 자고 있을 때면 괜히 발소리를 조심하게 되죠. 털이 풍성한 아이들은 체온 조절을 위해 서늘한 바닥을 좋아하기도 해요.\n\n' +
+        '• 낮잠 자리는 직사광선을 피하고 통풍이 잘 되는 곳으로\n' +
+        '• 쿠션은 너무 푹신하지 않게, 세탁하기 쉬운 소재로\n' +
+        '• 자는 동안에는 깨우지 않고 충분히 재우기\n' +
+        '• 잠에서 깬 뒤에는 물을 마실 수 있게 준비해 주기\n\n' +
+        '사소한 것 같지만, 하루의 절반을 자는 아이에게는 가장 중요한 환경이에요. 여러분만의 낮잠 꿀팁도 댓글로 나눠주세요! 🐾'
+    },
+    {
+      id: 'guide-walk',
+      category: '훈련·산책',
+      title: '산책 전후 5분, 꼭 챙겨주면 좋은 작은 습관',
+      author: '포근한 발자국',
+      date: '2026. 12. 16.',
+      image: 'post-sit.jpg',
+      tags: ['산책', '훈련', '발닦기'],
+      likes: 0,
+      commentCount: 0,
+      content:
+        '산책은 나가기 전부터 돌아온 뒤까지가 모두 훈련이에요.\n\n' +
+        '1) 나가기 전: 하네스·목줄을 차분히 착용하고, 문 앞에서 잠깐 기다리는 연습을 해요.\n' +
+        '2) 산책 중: 아이가 냄새를 맡을 때는 여유를 주되, 줄을 당기면 멈춰 서서 기다려요.\n' +
+        '3) 돌아온 뒤: 발바닥과 배를 미지근한 물로 닦고, 발 사이 털이 젖었으면 꼭 말려주세요.\n' +
+        '4) 보상: 산책이 끝나면 칭찬과 함께 좋아하는 간식을 조금 줘요.\n\n' +
+        '매일 조금씩 반복하면 어느새 차분한 산책 친구가 되어 있을 거예요.'
+    },
+    {
+      id: 'guide-adopt',
+      category: '입양·생활팁',
+      title: '처음 반려동물을 맞이한다면? 준비물과 적응 체크리스트',
+      author: '포근한 발자국',
+      date: '2026. 12. 15.',
+      image: 'post-room.jpg',
+      tags: ['입양', '준비물', '첫걸음'],
+      likes: 0,
+      commentCount: 0,
+      content:
+        '새 가족을 맞이하기 전에 미리 준비해 두면 아이도 보호자도 훨씬 수월해요.\n\n' +
+        '• 기본 준비물: 사료·물그릇, 안전한 잠자리, 배변 패드, 이동장, 목줄·하네스, 장난감\n' +
+        '• 집 안 점검: 바닥에 떨어진 작은 물건, 전선, 위험한 식물이 없는지 확인\n' +
+        '• 첫 며칠: 새로운 환경에 적응하도록 조용한 공간을 만들어 주고, 무리하게 안거나 놀아주지 않기\n' +
+        '• 병원 방문: 예방접종·구충·중성화 일정을 미리 확인하고 가까운 동물병원을 알아두기\n\n' +
+        '아이는 천천히 마음을 열어요. 하루하루 조금씩 신뢰를 쌓아가는 시간을 함께해요. 처음 입양을 고민 중이시라면 편하게 질문도 남겨주세요!'
+    },
+    {
+      id: 'guide-health',
+      category: '건강·영양',
+      title: '포메라니안 관절·피부, 평소에 이렇게 살펴보세요',
+      author: '포근한 발자국',
+      date: '2026. 12. 14.',
+      image: 'post-sofa.jpg',
+      tags: ['건강', '슬개골', '포메라니안'],
+      likes: 0,
+      commentCount: 0,
+      content:
+        '포메라니안처럼 작은 견종은 슬개골과 피부 건강을 평소에 자주 살펴보는 것이 좋아요.\n\n' +
+        '• 걷는 모습: 다리를 절거나 깡충거리며 걷지 않는지 확인해요.\n' +
+        '• 발바닥: 산책 후 발바닥이 빨개지거나 갈라지지 않았는지 살펴요.\n' +
+        '• 피부·귀: 긁거나 냄새가 심해지면 미용 주기를 점검하고, 귀 안쪽은 부드러운 패드로 닦아요.\n' +
+        '• 체중: 간식은 하루 사료량의 10% 이내로, 비만은 관절에 부담을 줘요.\n\n' +
+        '이 글은 일반적인 생활 정보이며, 이상 증상이 보이면 반드시 동물병원에서 진료를 받아 주세요.'
+    },
+    {
+      id: 'guide-welcome',
+      category: '입양·생활팁',
+      title: '포근한 발자국 커뮤니티, 이렇게 이용해 보세요',
+      author: '포근한 발자국',
+      date: '2026. 12. 13.',
+      image: 'banner-walk.png',
+      tags: ['안내', '이용방법', '커뮤니티'],
+      likes: 0,
+      commentCount: 0,
+      content:
+        '포근한 발자국은 반려동물과 함께하는 일상과 정보를 자유롭게 나누는 무료 커뮤니티예요.\n\n' +
+        '• 글쓰기: 오른쪽 위 \'로그인\' 후 \'글쓰기\' 버튼을 누르면 나만의 이야기를 남길 수 있어요.\n' +
+        '• 주제: 건강·영양 / 훈련·산책 / 일상·놀이 / 입양·생활팁 중 알맞은 주제를 골라주세요.\n' +
+        '• 검색·저장: 궁금한 키워드로 검색하고, 마음에 드는 글은 🔖 버튼으로 저장해 두세요.\n' +
+        '• 앱 설치: 상단의 \'📲 앱 설치\' 버튼을 누르면 스마트폰 홈 화면에 앱처럼 설치할 수 있어요.\n\n' +
+        '이 화면의 글들은 서비스 안내용 예시 글이에요. 첫 번째 실제 이야기의 주인공이 되어 주세요! 🐾'
+    }
+  ];
 
-      async function api(path, body) {
-        const r = await fetch(path, body === undefined ? { credentials: 'same-origin', cache: 'no-store' } : { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.error || '요청에 실패했습니다. (' + r.status + ')');
-        return d;
-      }
+  async function api(path, body) {
+    const r = await fetch(path, body === undefined ? { credentials: 'same-origin', cache: 'no-store' } : { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || '요청에 실패했습니다. (' + r.status + ')');
+    return d;
+  }
 
-      const formatDate = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString('ko-KR');
+  const formatDate = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString('ko-KR');
 
-      let posts = [];
-      let currentUser = '';
-      let activeCategory = '전체';
-      let searchQuery = '';
-      let sortBy = 'latest';
-      let savedOnly = false;
-      let currentDetailId = null;
+  let dbPosts = [];
+  let posts = [];
+  let currentUser = '';
+  let activeCategory = '전체';
+  let searchQuery = '';
+  let sortBy = 'latest';
+  let savedOnly = false;
+  let currentDetailId = null;
 
-      async function loadPosts() {
-        try {
-          const d = await api('/api/posts');
-          posts = d.posts.map((p) => ({ id: p.id, category: p.category, title: p.title, content: p.body, author: p.display_name, date: formatDate(p.created_at), likes: p.reaction_count, commentCount: p.comment_count, bookmarked: bookmarks.includes(p.id) }));
-          renderPosts();
-        } catch (e) { showToast(e.message); }
-      }
+  function buildPosts() {
+    posts = [...dbPosts, ...SAMPLE_POSTS].map((p) => ({
+      ...p,
+      tags: p.tags || [],
+      isSample: !!p.isSample || SAMPLE_POSTS.some((s) => s.id === p.id),
+      bookmarked: bookmarks.includes(p.id)
+    }));
+  }
 
-      function showToast(msg) {
-        const toast = document.getElementById('toast');
-        toast.textContent = msg;
-        toast.classList.remove('hidden');
-        clearTimeout(window.__toastTimer);
-        window.__toastTimer = setTimeout(() => {
-          toast.classList.add('hidden');
-        }, 2400);
-      }
+  async function loadPosts() {
+    try {
+      const d = await api('/api/posts');
+      dbPosts = (d.posts || []).map((p) => ({
+        id: p.id,
+        category: p.category,
+        title: p.title,
+        content: p.body,
+        author: p.display_name,
+        date: formatDate(p.created_at),
+        likes: p.reaction_count,
+        commentCount: p.comment_count,
+        tags: [],
+        isSample: false
+      }));
+    } catch (e) {
+      showToast(e.message);
+    }
+    buildPosts();
+    renderPosts();
+  }
 
-      function updateAuthUI() {
-        const authBtn = document.getElementById('authBtn');
-        const postAuthor = document.getElementById('postAuthor');
-        if (currentUser) {
-          authBtn.textContent = currentUser + '님';
-          if (postAuthor && !postAuthor.value) postAuthor.value = currentUser;
-        } else {
-          authBtn.textContent = '로그인';
-        }
-      }
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.remove('hidden');
+    clearTimeout(window.__toastTimer);
+    window.__toastTimer = setTimeout(() => {
+      toast.classList.add('hidden');
+    }, 2400);
+  }
 
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
+  function updateAuthUI() {
+    const authBtn = document.getElementById('authBtn');
+    if (currentUser) {
+      authBtn.textContent = currentUser + '님';
+      authBtn.title = '클릭하면 로그아웃됩니다';
+    } else {
+      authBtn.textContent = '로그인';
+      authBtn.title = '';
+    }
+  }
 
-      function getFilteredPosts() {
-        let list = posts.slice();
-        if (activeCategory !== '전체') {
-          list = list.filter((p) => p.category === activeCategory);
-        }
-        if (savedOnly) {
-          list = list.filter((p) => p.bookmarked);
-        }
-        if (searchQuery.trim()) {
-          const q = searchQuery.trim().toLowerCase();
-          list = list.filter((p) => {
-            const haystack = [p.title, p.content, p.author, p.category, ...[]].join(' ').toLowerCase();
-            return haystack.includes(q);
-          });
-        }
-        if (sortBy === 'popular') {
-          list.sort((a, b) => b.likes - a.likes);
-        } else if (sortBy === 'comments') {
-          list.sort((a, b) => b.commentCount - a.commentCount);
-        }
-        return list;
-      }
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
-      function createInFeedAdCard() {
-        const div = document.createElement('div');
-        div.className = 'ad-slot-box relative flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#B7C7BE] bg-white/60 p-6 text-center';
-        div.innerHTML = `
-          <span class="absolute left-4 top-4 rounded bg-[#E7ECE9] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">AD · 네이티브 광고</span>
-          <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-sage text-xl">🛍️</div>
-          <h3 class="text-sm font-bold text-ink">피드 맞춤 광고 영역</h3>
-          <p class="mt-1.5 max-w-[240px] text-xs leading-relaxed text-muted">게시글 카드와 자연스럽게 어우러지는 Google AdSense 인피드 광고 또는 펫 커머스 제휴 카드 슬롯입니다.</p>
-        `;
-        return div;
-      }
+  function getFilteredPosts() {
+    let list = posts.slice();
+    if (activeCategory !== '전체') {
+      list = list.filter((p) => p.category === activeCategory);
+    }
+    if (savedOnly) {
+      list = list.filter((p) => p.bookmarked);
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      list = list.filter((p) => {
+        const haystack = [p.title, p.content, p.author, p.category, ...(p.tags || [])].join(' ').toLowerCase();
+        return haystack.includes(q);
+      });
+    }
+    // 실제 DB 글이 항상 먼저 표시되고, 안내용 예시 글은 뒤에 정렬됩니다.
+    list.sort((a, b) => {
+      if (!!a.isSample !== !!b.isSample) return a.isSample ? 1 : -1;
+      if (sortBy === 'popular') return (b.likes || 0) - (a.likes || 0);
+      if (sortBy === 'comments') return (b.commentCount || 0) - (a.commentCount || 0);
+      return 0;
+    });
+    return list;
+  }
 
-      function renderPosts() {
-        const grid = document.getElementById('postsGrid');
-        const emptyState = document.getElementById('emptyState');
-        const filterStatus = document.getElementById('filterStatus');
-        const filterStatusText = document.getElementById('filterStatusText');
-        const clearSearchBtn = document.getElementById('clearSearchBtn');
+  function renderPosts() {
+    const grid = document.getElementById('postsGrid');
+    const emptyState = document.getElementById('emptyState');
+    const filterStatus = document.getElementById('filterStatus');
+    const filterStatusText = document.getElementById('filterStatusText');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
 
-        clearSearchBtn.classList.toggle('hidden', !searchQuery.trim());
+    clearSearchBtn.classList.toggle('hidden', !searchQuery.trim());
 
-        const filtered = getFilteredPosts();
-        const hasFilter = activeCategory !== '전체' || savedOnly || searchQuery.trim();
-        if (hasFilter) {
-          filterStatus.classList.remove('hidden');
-          filterStatus.classList.add('flex');
-          const parts = [];
-          if (activeCategory !== '전체') parts.push('주제: ' + activeCategory);
-          if (savedOnly) parts.push('저장한 글');
-          if (searchQuery.trim()) parts.push('검색어: "' + searchQuery.trim() + '"');
-          filterStatusText.textContent = parts.join(' · ') + ' — 총 ' + filtered.length + '개의 이야기';
-        } else {
-          filterStatus.classList.add('hidden');
-          filterStatus.classList.remove('flex');
-        }
+    const filtered = getFilteredPosts();
+    const hasFilter = activeCategory !== '전체' || savedOnly || searchQuery.trim();
+    if (hasFilter) {
+      filterStatus.classList.remove('hidden');
+      filterStatus.classList.add('flex');
+      const parts = [];
+      if (activeCategory !== '전체') parts.push('주제: ' + activeCategory);
+      if (savedOnly) parts.push('저장한 글');
+      if (searchQuery.trim()) parts.push('검색어: "' + searchQuery.trim() + '"');
+      filterStatusText.textContent = parts.join(' · ') + ' — 총 ' + filtered.length + '개의 이야기';
+    } else {
+      filterStatus.classList.add('hidden');
+      filterStatus.classList.remove('flex');
+    }
 
-        grid.innerHTML = '';
-        if (filtered.length === 0) {
-          emptyState.classList.remove('hidden');
-          emptyState.classList.add('flex');
-          return;
-        }
-        emptyState.classList.add('hidden');
-        emptyState.classList.remove('flex');
+    grid.innerHTML = '';
+    if (filtered.length === 0) {
+      emptyState.classList.remove('hidden');
+      emptyState.classList.add('flex');
+      return;
+    }
+    emptyState.classList.add('hidden');
+    emptyState.classList.remove('flex');
 
-        filtered.forEach((post, idx) => {
-          const card = document.createElement('article');
-          card.className = 'group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-sage-border bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-forest/50 hover:shadow-md';
-          card.dataset.id = post.id;
+    filtered.forEach((post) => {
+      const card = document.createElement('article');
+      card.className = 'group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-sage-border bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-forest/50 hover:shadow-md';
+      card.dataset.id = post.id;
 
-          const tagsHtml = [].slice(0, 3).map((t) => `<span class="rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
-          const imageHtml = post.image
-            ? `<div class="h-48 w-full overflow-hidden bg-sage"><img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.title)}" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" /></div>`
-            : '';
+      const tagsHtml = (post.tags || []).slice(0, 3).map((t) => `<span class="rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
+      const imageHtml = post.image
+        ? `<div class="h-48 w-full overflow-hidden bg-sage"><img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.title)}" loading="lazy" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" /></div>`
+        : '';
+      const sampleBadge = post.isSample
+        ? '<span class="rounded-full bg-[#F3E6DB] px-2 py-0.5 text-[10px] font-semibold text-forest">안내</span>'
+        : '';
 
-          card.innerHTML = `
-            ${imageHtml}
-            <div class="flex flex-1 flex-col p-5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="rounded-full bg-sage px-2.5 py-0.5 text-[11px] font-semibold text-forest">${escapeHtml(post.category)}</span>
-                <span class="text-[11px] text-muted">${escapeHtml(post.date)}</span>
-              </div>
-              <h3 class="mt-2.5 line-clamp-2 text-base font-bold leading-snug text-ink group-hover:text-forest">${escapeHtml(post.title)}</h3>
-              <p class="mt-2 line-clamp-3 flex-1 text-xs leading-relaxed text-muted">${escapeHtml(post.content)}</p>
-              <div class="mt-3 flex flex-wrap gap-1.5">${tagsHtml}</div>
-              <div class="mt-4 flex items-center justify-between border-t border-[#F0EFE8] pt-3 text-xs text-muted">
-                <span class="font-semibold text-ink">${escapeHtml(post.author)}</span>
-                <div class="flex items-center gap-3">
-                  <button type="button" data-action="like" data-id="${post.id}" class="inline-flex items-center gap-1 transition hover:text-forest ${post.liked ? 'font-bold text-rose-500' : ''}">
-                    <span>${post.liked ? '❤️' : '🤍'}</span>
-                    <span>${post.likes}</span>
-                  </button>
-                  <span class="inline-flex items-center gap-1">
-                    <span>💬</span>
-                    <span>${post.commentCount}</span>
-                  </span>
-                  <button type="button" data-action="bookmark" data-id="${post.id}" aria-label="저장" class="transition hover:text-forest ${post.bookmarked ? 'text-forest' : ''}">
-                    ${post.bookmarked ? '🔖' : '📑'}
-                  </button>
-                </div>
-              </div>
+      card.innerHTML = `
+        ${imageHtml}
+        <div class="flex flex-1 flex-col p-5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="flex items-center gap-1.5">
+              <span class="rounded-full bg-sage px-2.5 py-0.5 text-[11px] font-semibold text-forest">${escapeHtml(post.category)}</span>
+              ${sampleBadge}
+            </span>
+            <span class="text-[11px] text-muted">${escapeHtml(post.date)}</span>
+          </div>
+          <h3 class="mt-2.5 line-clamp-2 text-base font-bold leading-snug text-ink group-hover:text-forest">${escapeHtml(post.title)}</h3>
+          <p class="mt-2 line-clamp-3 flex-1 text-xs leading-relaxed text-muted">${escapeHtml(post.content)}</p>
+          <div class="mt-3 flex flex-wrap gap-1.5">${tagsHtml}</div>
+          <div class="mt-4 flex items-center justify-between border-t border-[#F0EFE8] pt-3 text-xs text-muted">
+            <span class="font-semibold text-ink">${escapeHtml(post.author)}</span>
+            <div class="flex items-center gap-3">
+              <button type="button" data-action="like" data-id="${post.id}" aria-label="좋아요" class="inline-flex items-center gap-1 transition hover:text-forest ${post.liked ? 'font-bold text-rose-500' : ''}">
+                <span>${post.liked ? '❤️' : '🤍'}</span>
+                <span>${post.likes}</span>
+              </button>
+              <span class="inline-flex items-center gap-1">
+                <span>💬</span>
+                <span>${post.commentCount}</span>
+              </span>
+              <button type="button" data-action="bookmark" data-id="${post.id}" aria-label="저장" class="transition hover:text-forest ${post.bookmarked ? 'text-forest' : ''}">
+                ${post.bookmarked ? '🔖' : '📑'}
+              </button>
             </div>
-          `;
-          grid.appendChild(card);
+          </div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
 
-          // 3번째 카드 뒤에 인피드 광고 슬롯 1개 삽입
-          if (idx === 2) {
-            grid.appendChild(createInFeedAdCard());
-          }
-        });
+  function updateCategoryTabsUI() {
+    document.querySelectorAll('.cat-tab').forEach((btn) => {
+      const active = btn.dataset.cat === activeCategory;
+      btn.className = active
+        ? 'cat-tab rounded-full bg-forest px-4 py-1.5 text-xs font-semibold text-white transition sm:text-sm'
+        : 'cat-tab rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-muted transition hover:text-forest sm:text-sm';
+    });
+  }
 
-        // 게시글이 3개 미만일 때도 피드 끝에 광고 슬롯 표시
-        if (filtered.length > 0 && filtered.length < 3) {
-          grid.appendChild(createInFeedAdCard());
-        }
+  function openWriteModal() {
+    if (!currentUser) return openLogin();
+    const modal = document.getElementById('writeModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeWriteModal() {
+    const modal = document.getElementById('writeModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  async function openDetailModal(id) {
+    const post = posts.find((p) => p.id === id);
+    if (!post) return;
+    currentDetailId = id;
+    const isSample = !!post.isSample;
+
+    const imageWrap = document.getElementById('detailImageWrap');
+    const detailImage = document.getElementById('detailImage');
+    if (post.image) {
+      detailImage.src = post.image;
+      detailImage.alt = post.title;
+      imageWrap.classList.remove('hidden');
+    } else {
+      detailImage.removeAttribute('src');
+      imageWrap.classList.add('hidden');
+    }
+
+    document.getElementById('detailCategory').textContent = post.category;
+    document.getElementById('detailSampleBadge').classList.toggle('hidden', !isSample);
+    document.getElementById('detailSampleNote').classList.toggle('hidden', !isSample);
+    document.getElementById('detailTitle').textContent = post.title;
+    document.getElementById('detailAuthor').textContent = post.author;
+    document.getElementById('detailDate').textContent = post.date;
+    document.getElementById('detailContent').textContent = post.content;
+
+    const tagsWrap = document.getElementById('detailTags');
+    tagsWrap.innerHTML = (post.tags || []).map((t) => `<span class="rounded-full bg-cream px-3 py-1 text-xs font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
+
+    document.getElementById('detailLikeBtn').classList.toggle('hidden', isSample);
+    document.getElementById('detailLikeCount').textContent = post.likes;
+    document.getElementById('detailBookmarkText').textContent = post.bookmarked ? '저장됨' : '저장하기';
+
+    const commentsList = document.getElementById('detailCommentsList');
+    const commentForm = document.getElementById('commentForm');
+    commentForm.classList.toggle('hidden', isSample);
+
+    if (isSample) {
+      document.getElementById('detailCommentCount').textContent = '0';
+      commentsList.innerHTML = '<li class="rounded-2xl bg-cream px-4 py-2.5 text-xs leading-relaxed text-muted">이 글은 안내용 예시 글이에요. 실제 이웃의 댓글은 새로 올라온 글에서 만나볼 수 있어요.</li>';
+    } else {
+      let comments = [];
+      try { comments = (await api('/api/posts/' + id + '/comments')).comments || []; } catch (e) { showToast(e.message); }
+      if (currentDetailId !== id) return;
+      document.getElementById('detailCommentCount').textContent = comments.length;
+      commentsList.innerHTML = comments.length
+        ? comments.map((c) => `<li class="rounded-2xl bg-cream px-4 py-2.5 text-xs sm:text-sm"><span class="font-bold text-ink">${escapeHtml(c.display_name)}</span> <span class="ml-1.5 text-ink/90">${escapeHtml(c.body)}</span></li>`).join('')
+        : '<li class="text-xs text-muted">아직 댓글이 없어요. 첫 댓글을 남겨보세요!</li>';
+    }
+
+    const modal = document.getElementById('detailModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeDetailModal() {
+    const modal = document.getElementById('detailModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    currentDetailId = null;
+  }
+
+  async function toggleLike(id) {
+    const target = posts.find((p) => p.id === id);
+    if (target && target.isSample) {
+      showToast('안내용 예시 글에는 좋아요를 남길 수 없어요 🙂');
+      return;
+    }
+    if (!currentUser) return openLogin();
+    try {
+      const d = await api('/api/posts/' + id + '/reaction', {});
+      const post = posts.find((p) => p.id === id);
+      if (!post) return;
+      post.likes = d.count;
+      post.liked = d.liked;
+      renderPosts();
+      if (currentDetailId === id) {
+        document.getElementById('detailLikeCount').textContent = d.count;
+        document.getElementById('detailLikeBtn').classList.toggle('font-bold', !!d.liked);
+        document.getElementById('detailLikeBtn').classList.toggle('text-rose-500', !!d.liked);
       }
+    } catch (e) { showToast(e.message); }
+  }
 
-      function updateCategoryTabsUI() {
-        document.querySelectorAll('.cat-tab').forEach((btn) => {
-          const active = btn.dataset.cat === activeCategory;
-          btn.className = active
-            ? 'cat-tab rounded-full bg-forest px-4 py-1.5 text-xs font-semibold text-white transition sm:text-sm'
-            : 'cat-tab rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-muted transition hover:text-forest sm:text-sm';
-        });
+  let authMode = 'login';
+
+  function setAuthMode(mode) {
+    authMode = mode === 'register' ? 'register' : 'login';
+    const registering = authMode === 'register';
+    showAuthMessage('');
+    document.getElementById('authModalTitle').textContent = registering ? '새 계정 만들기' : '로그인';
+    document.getElementById('authModalDescription').textContent = registering
+      ? '이메일, 10자 이상의 비밀번호, 닉네임(2자 이상)을 입력하면 바로 가입할 수 있어요.'
+      : '가입한 이메일과 비밀번호를 입력해 주세요.';
+    document.getElementById('nicknameInputWrap').classList.toggle('hidden', !registering);
+    document.getElementById('loginNickname').classList.toggle('hidden', !registering);
+    document.getElementById('loginNickname').required = registering;
+    document.getElementById('signupProfileFields').classList.toggle('hidden', !registering);
+    document.getElementById('authSubmitBtn').textContent = registering ? '회원가입 완료' : '로그인';
+    document.getElementById('loginPassword').autocomplete = registering ? 'new-password' : 'current-password';
+    document.getElementById('registerBtn').textContent = registering ? '이미 계정이 있나요? 로그인' : '처음이신가요? 회원가입';
+  }
+
+  function openLogin(mode = 'login') {
+    setAuthMode(mode);
+    const modal = document.getElementById('loginModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.getElementById('loginEmail').focus();
+  }
+
+  function showAuthMessage(message, isError = true) {
+    const el = document.getElementById('authMessage');
+    el.textContent = message;
+    el.classList.toggle('hidden', !message);
+    el.classList.toggle('text-red-700', isError);
+    el.classList.toggle('text-forest', !isError);
+  }
+
+  async function auth(action) {
+    const value = (id) => document.getElementById(id).value.trim();
+    const submit = document.getElementById('authSubmitBtn');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    submit.textContent = '처리 중...';
+    showAuthMessage('');
+    try {
+      const payload = { email: value('loginEmail'), password: document.getElementById('loginPassword').value };
+      if (action === 'register') {
+        payload.displayName = value('loginNickname');
+        payload.demographicsConsent = document.getElementById('profileConsent').checked;
+        payload.ageGroup = value('profileAge');
+        payload.gender = value('profileGender');
+        payload.occupation = value('profileOccupation');
+        payload.region = value('profileRegion');
+        payload.petName = value('petName');
+        payload.petSpecies = document.getElementById('petSpecies').value;
+        payload.petBreed = value('petBreed');
+        payload.petAgeGroup = value('petAge').value;
       }
-
-      function openWriteModal() {
-        if (!currentUser) return openLogin();
-        const modal = document.getElementById('writeModal');
-        if (currentUser) document.getElementById('postAuthor').value = currentUser;
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-
-      function closeWriteModal() {
-        const modal = document.getElementById('writeModal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-
-      async function openDetailModal(id) {
-        const post = posts.find((p) => p.id === id);
-        if (!post) return;
-        currentDetailId = id;
-
-        document.getElementById('detailImageWrap').classList.add('hidden');
-        document.getElementById('detailCategory').textContent = post.category;
-        document.getElementById('detailTitle').textContent = post.title;
-        document.getElementById('detailAuthor').textContent = post.author;
-        document.getElementById('detailDate').textContent = post.date;
-        document.getElementById('detailContent').textContent = post.content;
-
-        const tagsWrap = document.getElementById('detailTags');
-        tagsWrap.innerHTML = [].map((t) => `<span class="rounded-full bg-cream px-3 py-1 text-xs font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
-
-        document.getElementById('detailLikeCount').textContent = post.likes;
-        document.getElementById('detailBookmarkText').textContent = post.bookmarked ? '저장됨' : '저장하기';
-
-        const commentsList = document.getElementById('detailCommentsList');
-        let comments = [];
-        try { comments = (await api('/api/posts/' + id + '/comments')).comments; } catch (e) { showToast(e.message); }
-        if (currentDetailId !== id) return;
-        document.getElementById('detailCommentCount').textContent = comments.length;
-        commentsList.innerHTML = comments.length
-          ? comments.map((c) => `<li class="rounded-2xl bg-cream px-4 py-2.5 text-xs sm:text-sm"><span class="font-bold text-ink">${escapeHtml(c.display_name)}</span> <span class="ml-1.5 text-ink/90">${escapeHtml(c.body)}</span></li>`).join('')
-          : '<li class="text-xs text-muted">아직 댓글이 없어요. 첫 댓글을 남겨보세요!</li>';
-
-        const modal = document.getElementById('detailModal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-
-      function closeDetailModal() {
-        const modal = document.getElementById('detailModal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-        currentDetailId = null;
-      }
-
-      async function toggleLike(id) {
-        if (!currentUser) return openLogin();
-        try {
-          const d = await api('/api/posts/' + id + '/reaction', {});
-          const post = posts.find((p) => p.id === id);
-          post.likes = d.count;
-          post.liked = d.liked;
-          renderPosts();
-          if (currentDetailId === id) document.getElementById('detailLikeCount').textContent = d.count;
-        } catch (e) { showToast(e.message); }
-      }
-
-      let authMode = 'login';
-
-      function setAuthMode(mode) {
-        authMode = mode === 'register' ? 'register' : 'login';
-        const registering = authMode === 'register';
-        showAuthMessage('');
-        document.getElementById('authModalTitle').textContent = registering ? '새 계정 만들기' : '로그인';
-        document.getElementById('authModalDescription').textContent = registering
-          ? '이메일, 비밀번호, 닉네임을 입력하면 바로 가입할 수 있어요.'
-          : '가입한 이메일과 비밀번호를 입력해 주세요.';
-        document.getElementById('nicknameInputWrap').classList.toggle('hidden', !registering);
-        document.getElementById('loginNickname').classList.toggle('hidden', !registering);
-        document.getElementById('loginNickname').required = registering;
-        document.getElementById('signupProfileFields').classList.toggle('hidden', !registering);
-        document.getElementById('authSubmitBtn').textContent = registering ? '회원가입 완료' : '로그인';
-        document.getElementById('loginPassword').autocomplete = registering ? 'new-password' : 'current-password';
-        document.getElementById('registerBtn').textContent = registering ? '이미 계정이 있나요? 로그인' : '처음이신가요? 회원가입';
-      }
-
-      function openLogin(mode = 'login') {
-        setAuthMode(mode);
-        const modal = document.getElementById('loginModal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        document.getElementById('loginEmail').focus();
-      }
-
-      function showAuthMessage(message, isError = true) {
-        const el = document.getElementById('authMessage');
-        el.textContent = message;
-        el.classList.toggle('hidden', !message);
-        el.classList.toggle('text-red-700', isError);
-        el.classList.toggle('text-forest', !isError);
-      }
-
-      async function auth(action) {
-        const value = (id) => document.getElementById(id).value.trim();
-        const submit = document.getElementById('authSubmitBtn');
-        const originalText = action === 'register' ? '회원가입 완료' : '로그인';
-        if (submit.disabled) return;
-        submit.disabled = true;
-        submit.textContent = '처리 중...';
-        showAuthMessage('');
-        try {
-          const payload = { email: value('loginEmail'), password: document.getElementById('loginPassword').value };
-          if (action === 'register') {
-            payload.displayName = value('loginNickname');
-            payload.demographicsConsent = document.getElementById('profileConsent').checked;
-            payload.ageGroup = value('profileAge');
-            payload.gender = value('profileGender');
-            payload.occupation = value('profileOccupation');
-            payload.region = value('profileRegion');
-            payload.petName = value('petName');
-            payload.petSpecies = document.getElementById('petSpecies').value;
-            payload.petBreed = value('petBreed');
-            payload.petAgeGroup = document.getElementById('petAge').value;
-          }
-          const d = await api('/api/auth/' + action, payload);
-          if (!d.user || !d.user.display_name) throw new Error('서버 응답을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-          currentUser = d.user.display_name;
-          updateAuthUI();
-          document.getElementById('loginForm').reset();
-          setAuthMode('login');
-          showAuthMessage('');
-          const modal = document.getElementById('loginModal');
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-          showToast(currentUser + '님, 환영해요! 🐾');
-        } catch (e) {
-          showAuthMessage(e.message || '회원가입 요청을 처리하지 못했습니다.');
-        } finally {
-          submit.disabled = false;
-          submit.textContent = authMode === 'register' ? '회원가입 완료' : '로그인';
-        }
-      }
-
-      function toggleBookmark(id) {
-        const post = posts.find((p) => p.id === id);
-        if (!post) return;
-        post.bookmarked = !post.bookmarked;
-        bookmarks = posts.filter((p) => p.bookmarked).map((p) => p.id);
-        try { localStorage.setItem(BOOKMARK_KEY, JSON.stringify(bookmarks)); } catch (e) {}
-        renderPosts();
-        showToast(post.bookmarked ? '이야기를 저장했어요 🔖' : '저장을 해제했어요');
-        if (currentDetailId === id) {
-          document.getElementById('detailBookmarkText').textContent = post.bookmarked ? '저장됨' : '저장하기';
-        }
-      }
-
-      // 입력값 확인 및 빠른 지우기: 비밀번호는 기본적으로 가리고 사용자가 직접 표시 전환
-      document.getElementById('togglePasswordVisibility').addEventListener('click', () => {
-        const input = document.getElementById('loginPassword');
-        const visible = input.type === 'password';
-        input.type = visible ? 'text' : 'password';
-        const button = document.getElementById('togglePasswordVisibility');
-        button.textContent = visible ? '숨기기' : '보기';
-        button.setAttribute('aria-pressed', String(visible));
-        input.focus();
-      });
-      document.querySelectorAll('[data-clear-input]').forEach((button) => {
-        button.addEventListener('click', () => {
-          const input = document.getElementById(button.dataset.clearInput);
-          if (!input) return;
-          input.value = '';
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-          input.focus();
-        });
-      });
-
-      // 이벤트 바인딩
+      const d = await api('/api/auth/' + action, payload);
+      if (!d.user || !d.user.display_name) throw new Error('서버 응답을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      currentUser = d.user.display_name;
       updateAuthUI();
+      document.getElementById('loginForm').reset();
+      setAuthMode('login');
+      showAuthMessage('');
+      const modal = document.getElementById('loginModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      showToast(currentUser + '님, 환영해요! 🐾');
+    } catch (e) {
+      showAuthMessage(e.message || '회원가입 요청을 처리하지 못했습니다.');
+    } finally {
+      submit.disabled = false;
+      submit.textContent = authMode === 'register' ? '회원가입 완료' : '로그인';
+    }
+  }
+
+  function toggleBookmark(id) {
+    const post = posts.find((p) => p.id === id);
+    if (!post) return;
+    post.bookmarked = !post.bookmarked;
+    bookmarks = posts.filter((p) => p.bookmarked).map((p) => p.id);
+    try { localStorage.setItem(BOOKMARK_KEY, JSON.stringify(bookmarks)); } catch (e) {}
+    renderPosts();
+    showToast(post.bookmarked ? '이야기를 저장했어요 🔖' : '저장을 해제했어요');
+    if (currentDetailId === id) {
+      document.getElementById('detailBookmarkText').textContent = post.bookmarked ? '저장됨' : '저장하기';
+    }
+  }
+
+  // ---------------- PWA: 홈 화면에 앱으로 설치 ----------------
+  let deferredInstallPrompt = null;
+  const INSTALL_BUTTON_IDS = ['installAppBtn', 'mobileInstallBtn'];
+
+  function isStandaloneMode() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  }
+
+  function updateInstallUI() {
+    const installed = isStandaloneMode();
+    INSTALL_BUTTON_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', installed);
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    updateInstallUI();
+    showToast('앱이 홈 화면에 설치되었어요! 📲');
+  });
+
+  function openInstallModal() {
+    const modal = document.getElementById('installModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeInstallModal() {
+    const modal = document.getElementById('installModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  async function handleInstallClick() {
+    document.getElementById('mobileMenu').classList.add('hidden');
+    if (isStandaloneMode()) {
+      showToast('이미 앱으로 설치되어 있어요 🐾');
+      return;
+    }
+    if (deferredInstallPrompt) {
+      const promptEvent = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      promptEvent.prompt();
+      try {
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          showToast('앱 설치를 시작했어요 📲');
+        }
+      } catch (e) {}
+      return;
+    }
+    openInstallModal();
+  }
+
+  // 입력값 확인 및 빠른 지우기: 비밀번호는 기본적으로 가리고 사용자가 직접 표시 전환
+  document.getElementById('togglePasswordVisibility').addEventListener('click', () => {
+    const input = document.getElementById('loginPassword');
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    const button = document.getElementById('togglePasswordVisibility');
+    button.textContent = visible ? '숨기기' : '보기';
+    button.setAttribute('aria-pressed', String(visible));
+    input.focus();
+  });
+  document.querySelectorAll('[data-clear-input]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const input = document.getElementById(button.dataset.clearInput);
+      if (!input) return;
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    });
+  });
+
+  // 이벤트 바인딩
+  updateAuthUI();
+  updateCategoryTabsUI();
+  updateInstallUI();
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(display-mode: standalone)');
+    if (mq.addEventListener) mq.addEventListener('change', updateInstallUI);
+  }
+  api('/api/auth/me').then((d) => { currentUser = d.user ? d.user.display_name : ''; updateAuthUI(); }).catch(() => {});
+  buildPosts();
+  renderPosts();
+  loadPosts();
+
+  INSTALL_BUTTON_IDS.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', handleInstallClick);
+  });
+  document.getElementById('closeInstallModal').addEventListener('click', closeInstallModal);
+  document.getElementById('closeInstallModalBtn').addEventListener('click', closeInstallModal);
+  document.getElementById('installModal').addEventListener('click', (e) => {
+    if (e.target.id === 'installModal') closeInstallModal();
+  });
+
+  document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+    document.getElementById('mobileMenu').classList.toggle('hidden');
+  });
+  document.querySelectorAll('.mobile-nav-link').forEach((link) => {
+    link.addEventListener('click', () => {
+      document.getElementById('mobileMenu').classList.add('hidden');
+    });
+  });
+
+  ['headerWriteBtn', 'mobileWriteBtn', 'heroWriteBtn', 'communityWriteBtn', 'emptyWriteBtn', 'bannerJoinBtn', 'fabWriteBtn'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', () => {
+      document.getElementById('mobileMenu').classList.add('hidden');
+      openWriteModal();
+    });
+  });
+
+  document.getElementById('closeWriteModal').addEventListener('click', closeWriteModal);
+  document.getElementById('cancelWriteBtn').addEventListener('click', closeWriteModal);
+  document.getElementById('closeDetailModal').addEventListener('click', closeDetailModal);
+
+  document.getElementById('writeModal').addEventListener('click', (e) => {
+    if (e.target.id === 'writeModal') closeWriteModal();
+  });
+  document.getElementById('detailModal').addEventListener('click', (e) => {
+    if (e.target.id === 'detailModal') closeDetailModal();
+  });
+  document.getElementById('loginModal').addEventListener('click', (e) => {
+    if (e.target.id === 'loginModal') {
+      e.target.classList.add('hidden');
+      e.target.classList.remove('flex');
+    }
+  });
+
+  document.getElementById('authBtn').addEventListener('click', async () => {
+    if (!currentUser) return openLogin();
+    try {
+      await api('/api/auth/logout', {});
+      currentUser = '';
+      updateAuthUI();
+      showToast('로그아웃 되었어요.');
+    } catch (e) { showToast(e.message); }
+  });
+  document.getElementById('closeLoginModal').addEventListener('click', () => {
+    const modal = document.getElementById('loginModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  });
+  document.getElementById('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    if (!form.reportValidity()) return;
+    auth(authMode);
+  });
+  document.getElementById('registerBtn').addEventListener('click', () => {
+    setAuthMode(authMode === 'login' ? 'register' : 'login');
+  });
+
+  document.getElementById('searchForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    searchQuery = document.getElementById('searchInput').value;
+    renderPosts();
+    document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  document.getElementById('searchInput').addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    renderPosts();
+  });
+
+  document.getElementById('clearSearchBtn').addEventListener('click', () => {
+    searchQuery = '';
+    document.getElementById('searchInput').value = '';
+    renderPosts();
+  });
+
+  document.querySelectorAll('.quick-tag').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      searchQuery = btn.dataset.keyword;
+      document.getElementById('searchInput').value = searchQuery;
+      renderPosts();
+      document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
+    });
+  });
+
+  document.querySelectorAll('.topic-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      activeCategory = card.dataset.category;
       updateCategoryTabsUI();
-      api('/api/auth/me').then((d) => { currentUser = d.user ? d.user.display_name : ''; updateAuthUI(); }).catch(() => {});
-      loadPosts();
+      renderPosts();
+      document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
+    });
+  });
 
-      document.getElementById('mobileMenuBtn').addEventListener('click', () => {
-        document.getElementById('mobileMenu').classList.toggle('hidden');
-      });
-      document.querySelectorAll('.mobile-nav-link').forEach((link) => {
-        link.addEventListener('click', () => {
-          document.getElementById('mobileMenu').classList.add('hidden');
-        });
-      });
+  document.getElementById('viewAllTopicsBtn').addEventListener('click', () => {
+    activeCategory = '전체';
+    updateCategoryTabsUI();
+    renderPosts();
+    document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
+  });
 
-      ['headerWriteBtn', 'mobileWriteBtn', 'heroWriteBtn', 'communityWriteBtn', 'emptyWriteBtn', 'bannerJoinBtn', 'fabWriteBtn'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('click', () => {
-          document.getElementById('mobileMenu').classList.add('hidden');
-          openWriteModal();
-        });
-      });
+  document.querySelectorAll('.cat-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      activeCategory = tab.dataset.cat;
+      updateCategoryTabsUI();
+      renderPosts();
+    });
+  });
 
-      document.getElementById('closeWriteModal').addEventListener('click', closeWriteModal);
-      document.getElementById('cancelWriteBtn').addEventListener('click', closeWriteModal);
-      document.getElementById('closeDetailModal').addEventListener('click', closeDetailModal);
+  document.getElementById('savedOnlyBtn').addEventListener('click', (e) => {
+    savedOnly = !savedOnly;
+    e.currentTarget.classList.toggle('border-forest', savedOnly);
+    e.currentTarget.classList.toggle('text-forest', savedOnly);
+    e.currentTarget.classList.toggle('bg-sage', savedOnly);
+    renderPosts();
+  });
 
-      document.getElementById('writeModal').addEventListener('click', (e) => {
-        if (e.target.id === 'writeModal') closeWriteModal();
-      });
-      document.getElementById('detailModal').addEventListener('click', (e) => {
-        if (e.target.id === 'detailModal') closeDetailModal();
-      });
-      document.getElementById('loginModal').addEventListener('click', (e) => {
-        if (e.target.id === 'loginModal') {
-          e.target.classList.add('hidden');
-          e.target.classList.remove('flex');
-        }
-      });
+  document.getElementById('sortSelect').addEventListener('change', (e) => {
+    sortBy = e.target.value;
+    renderPosts();
+  });
 
-      document.getElementById('authBtn').addEventListener('click', async () => {
-        if (!currentUser) return openLogin();
-        try {
-          await api('/api/auth/logout', {});
-          currentUser = '';
-          updateAuthUI();
-          showToast('로그아웃 되었어요.');
-        } catch (e) { showToast(e.message); }
-      });
-      document.getElementById('closeLoginModal').addEventListener('click', () => {
-        const modal = document.getElementById('loginModal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      });
-      document.getElementById('loginForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const form = e.currentTarget;
-        if (!form.reportValidity()) return;
-        auth(authMode);
-      });
-      document.getElementById('registerBtn').addEventListener('click', () => {
-        setAuthMode(authMode === 'login' ? 'register' : 'login');
-      });
+  document.getElementById('resetAllFiltersBtn').addEventListener('click', () => {
+    activeCategory = '전체';
+    searchQuery = '';
+    savedOnly = false;
+    document.getElementById('searchInput').value = '';
+    const savedBtn = document.getElementById('savedOnlyBtn');
+    savedBtn.classList.remove('border-forest', 'text-forest', 'bg-sage');
+    updateCategoryTabsUI();
+    renderPosts();
+  });
 
-      document.getElementById('searchForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        searchQuery = document.getElementById('searchInput').value;
-        renderPosts();
-        document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
-      });
+  document.getElementById('postsGrid').addEventListener('click', (e) => {
+    const actionBtn = e.target.closest('button[data-action]');
+    if (actionBtn) {
+      e.stopPropagation();
+      const { action, id } = actionBtn.dataset;
+      if (action === 'like') toggleLike(id);
+      if (action === 'bookmark') toggleBookmark(id);
+      return;
+    }
+    const card = e.target.closest('article[data-id]');
+    if (card) {
+      openDetailModal(card.dataset.id);
+    }
+  });
 
-      document.getElementById('searchInput').addEventListener('input', (e) => {
-        searchQuery = e.target.value;
-        renderPosts();
-      });
+  document.getElementById('detailLikeBtn').addEventListener('click', () => {
+    if (currentDetailId) toggleLike(currentDetailId);
+  });
+  document.getElementById('detailBookmarkBtn').addEventListener('click', () => {
+    if (currentDetailId) toggleBookmark(currentDetailId);
+  });
 
-      document.getElementById('clearSearchBtn').addEventListener('click', () => {
-        searchQuery = '';
-        document.getElementById('searchInput').value = '';
-        renderPosts();
-      });
+  document.getElementById('commentForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = currentDetailId;
+    const input = document.getElementById('commentInput');
+    const text = input.value.trim();
+    if (!id || !text) return;
+    const target = posts.find((p) => p.id === id);
+    if (target && target.isSample) return;
+    if (!currentUser) return openLogin();
+    try {
+      await api('/api/posts/' + id + '/comments', { body: text });
+      input.value = '';
+      await loadPosts();
+      await openDetailModal(id);
+      showToast('댓글을 남겼어요 💬');
+    } catch (err) { showToast(err.message); }
+  });
 
-      document.querySelectorAll('.quick-tag').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          searchQuery = btn.dataset.keyword;
-          document.getElementById('searchInput').value = searchQuery;
-          renderPosts();
-          document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
-        });
-      });
+  document.getElementById('writeForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const value = (id) => document.getElementById(id).value.trim();
+    try {
+      await api('/api/posts', { category: value('postCategory'), title: value('postTitle'), body: value('postContent') });
+      e.target.reset();
+      closeWriteModal();
+      activeCategory = '전체';
+      updateCategoryTabsUI();
+      await loadPosts();
+      showToast('소중한 이야기가 등록되었어요! 🐾');
+    } catch (err) { showToast(err.message); }
+  });
 
-      document.querySelectorAll('.topic-card').forEach((card) => {
-        card.addEventListener('click', () => {
-          activeCategory = card.dataset.category;
-          updateCategoryTabsUI();
-          renderPosts();
-          document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
-        });
+  // ---------------- PWA: Service Worker 등록 ----------------
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch((err) => {
+        console.warn('Service Worker registration failed:', err);
       });
-
-      document.getElementById('viewAllTopicsBtn').addEventListener('click', () => {
-        activeCategory = '전체';
-        updateCategoryTabsUI();
-        renderPosts();
-        document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
-      });
-
-      document.querySelectorAll('.cat-tab').forEach((tab) => {
-        tab.addEventListener('click', () => {
-          activeCategory = tab.dataset.cat;
-          updateCategoryTabsUI();
-          renderPosts();
-        });
-      });
-
-      document.getElementById('savedOnlyBtn').addEventListener('click', (e) => {
-        savedOnly = !savedOnly;
-        e.currentTarget.classList.toggle('border-forest', savedOnly);
-        e.currentTarget.classList.toggle('text-forest', savedOnly);
-        e.currentTarget.classList.toggle('bg-sage', savedOnly);
-        renderPosts();
-      });
-
-      document.getElementById('sortSelect').addEventListener('change', (e) => {
-        sortBy = e.target.value;
-        renderPosts();
-      });
-
-      document.getElementById('resetAllFiltersBtn').addEventListener('click', () => {
-        activeCategory = '전체';
-        searchQuery = '';
-        savedOnly = false;
-        document.getElementById('searchInput').value = '';
-        const savedBtn = document.getElementById('savedOnlyBtn');
-        savedBtn.classList.remove('border-forest', 'text-forest', 'bg-sage');
-        updateCategoryTabsUI();
-        renderPosts();
-      });
-
-      document.getElementById('postsGrid').addEventListener('click', (e) => {
-        const actionBtn = e.target.closest('button[data-action]');
-        if (actionBtn) {
-          e.stopPropagation();
-          const { action, id } = actionBtn.dataset;
-          if (action === 'like') toggleLike(id);
-          if (action === 'bookmark') toggleBookmark(id);
-          return;
-        }
-        const card = e.target.closest('article[data-id]');
-        if (card) {
-          openDetailModal(card.dataset.id);
-        }
-      });
-
-      document.getElementById('detailLikeBtn').addEventListener('click', () => {
-        if (currentDetailId) toggleLike(currentDetailId);
-      });
-      document.getElementById('detailBookmarkBtn').addEventListener('click', () => {
-        if (currentDetailId) toggleBookmark(currentDetailId);
-      });
-
-      document.getElementById('commentForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const id = currentDetailId;
-        const input = document.getElementById('commentInput');
-        const text = input.value.trim();
-        if (!id || !text) return;
-        if (!currentUser) return openLogin();
-        try {
-          await api('/api/posts/' + id + '/comments', { body: text });
-          input.value = '';
-          await loadPosts();
-          await openDetailModal(id);
-          showToast('댓글을 남겼어요 💬');
-        } catch (err) { showToast(err.message); }
-      });
-
-      document.getElementById('writeForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const value = (id) => document.getElementById(id).value.trim();
-        try {
-          await api('/api/posts', { category: value('postCategory'), title: value('postTitle'), body: value('postContent') });
-          e.target.reset();
-          closeWriteModal();
-          activeCategory = '전체';
-          updateCategoryTabsUI();
-          await loadPosts();
-          showToast('소중한 이야기가 등록되었어요! 🐾');
-        } catch (err) { showToast(err.message); }
-      });
-    })();
-  
+    });
+  }
+})();
