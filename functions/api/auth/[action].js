@@ -27,6 +27,31 @@ async function handleAuthRequest({ request, env, params }) {
     return json({ok:true},200,{ "Set-Cookie":sessionCookie("",0) });
   }
 
+  if (action === "delete-optional-info" || action === "delete-account") {
+    const me = await currentUser(request, env);
+    if (!me) return json({error:"로그인이 필요합니다."},401);
+    let b; try { b = await request.json(); } catch { b = {}; }
+    const row = await env.DB.prepare("SELECT password_hash FROM users WHERE id=?").bind(me.id).first();
+    if (!row || !(await verifyPassword(String(b.password||""), row.password_hash))) return json({error:"비밀번호를 확인해 주세요."},401);
+    if (action === "delete-optional-info") {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE member_profiles SET age_group=NULL,gender=NULL,occupation=NULL,region=NULL,demographics_consent=0,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(me.id),
+        env.DB.prepare("DELETE FROM pets WHERE user_id=?").bind(me.id)
+      ]);
+      return json({ok:true});
+    }
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM reports WHERE reporter_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
+      env.DB.prepare("DELETE FROM reactions WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
+      env.DB.prepare("DELETE FROM comments WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
+      env.DB.prepare("DELETE FROM posts WHERE user_id=?").bind(me.id),
+      env.DB.prepare("DELETE FROM pets WHERE user_id=?").bind(me.id),
+      env.DB.prepare("DELETE FROM member_profiles WHERE user_id=?").bind(me.id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(me.id),
+      env.DB.prepare("DELETE FROM users WHERE id=?").bind(me.id)
+    ]);
+    return json({ok:true},200,{ "Set-Cookie":sessionCookie("",0) });
+  }
   let body;
   try { body = await request.json(); } catch { return json({error:"올바른 JSON 요청이 아닙니다."},400); }
   const email = String(body.email || "").trim().toLowerCase();

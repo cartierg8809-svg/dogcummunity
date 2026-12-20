@@ -97,8 +97,8 @@
     }
   ];
 
-  async function api(path, body) {
-    const r = await fetch(path, body === undefined ? { credentials: 'same-origin', cache: 'no-store' } : { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  async function api(path, body, method) {
+    const r = await fetch(path, body === undefined && !method ? { credentials: 'same-origin', cache: 'no-store' } : { method: method || 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || '요청에 실패했습니다. (' + r.status + ')');
     return d;
@@ -115,9 +115,11 @@
   let sortBy = 'latest';
   let savedOnly = false;
   let currentDetailId = null;
+  let editingPostId = null;
 
   function buildPosts() {
-    posts = [...dbPosts, ...SAMPLE_POSTS].map((p) => ({
+    const sampleLimit = dbPosts.length >= 10 ? 0 : dbPosts.length >= 3 ? 2 : SAMPLE_POSTS.length;
+    posts = [...dbPosts, ...SAMPLE_POSTS.slice(0, sampleLimit)].map((p) => ({
       ...p,
       tags: p.tags || [],
       isSample: !!p.isSample || SAMPLE_POSTS.some((s) => s.id === p.id),
@@ -138,7 +140,7 @@
         likes: p.reaction_count,
         commentCount: p.comment_count,
         tags: [],
-        isSample: false
+        isSample: false, isMine: !!p.is_mine
       }));
     } catch (e) {
       showToast(e.message);
@@ -162,7 +164,7 @@
     const authBtn = document.getElementById('authBtn');
     if (currentUser) {
       authBtn.textContent = currentUser + '님';
-      authBtn.title = '클릭하면 로그아웃됩니다';
+      authBtn.title = '계정 메뉴 (로그아웃·선택정보 삭제·탈퇴)';
     } else {
       authBtn.textContent = '로그인';
       authBtn.title = '';
@@ -305,12 +307,15 @@
 
   function openWriteModal() {
     if (!currentUser) return openLogin();
+    if (!editingPostId) { document.getElementById('writeForm').reset(); }
+    updateHealthWarning();
     const modal = document.getElementById('writeModal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
   }
 
   function closeWriteModal() {
+    editingPostId = null;
     const modal = document.getElementById('writeModal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
@@ -345,7 +350,8 @@
     tagsWrap.innerHTML = (post.tags || []).map((t) => `<span class="rounded-full bg-cream px-3 py-1 text-xs font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
 
     document.getElementById('detailLikeBtn').classList.toggle('hidden', isSample);
-    document.getElementById('detailReportBtn').classList.toggle('hidden', isSample);
+    document.getElementById('detailReportBtn').classList.toggle('hidden', isSample || !!post.isMine);
+    ['detailEditBtn','detailDeleteBtn'].forEach((bid)=>{const b=document.getElementById(bid); b.classList.toggle('hidden', !post.isMine); b.classList.toggle('inline-flex', !!post.isMine);});
     document.getElementById('detailLikeCount').textContent = post.likes;
     document.getElementById('detailBookmarkText').textContent = post.bookmarked ? '저장됨' : '저장하기';
 
@@ -491,6 +497,22 @@
     }
   }
 
+  function updateHealthWarning(){ const w=document.getElementById('healthWarning'); if(w) w.classList.toggle('hidden', document.getElementById('postCategory').value !== '건강·영양'); }
+  document.getElementById('postCategory').addEventListener('change', updateHealthWarning);
+  document.getElementById('detailEditBtn').addEventListener('click', () => {
+    const post = posts.find((x) => x.id === currentDetailId); if (!post) return;
+    editingPostId = post.id; closeDetailModal(); openWriteModal();
+    document.getElementById('postCategory').value = post.category;
+    document.getElementById('postTitle').value = post.title;
+    document.getElementById('postContent').value = post.content;
+    updateHealthWarning();
+  });
+  document.getElementById('detailDeleteBtn').addEventListener('click', async () => {
+    const id = currentDetailId; if (!id) return;
+    if (!window.confirm('이 글을 삭제할까요? 댓글·좋아요도 함께 삭제되며 되돌릴 수 없어요.')) return;
+    try { await api('/api/posts', { id }, 'DELETE'); closeDetailModal(); await loadPosts(); showToast('글을 삭제했어요.'); }
+    catch (e) { showToast(e.message); }
+  });
   // ---------------- PWA: 홈 화면에 앱으로 설치 ----------------
   let deferredInstallPrompt = null;
   const INSTALL_BUTTON_IDS = ['installAppBtn', 'mobileInstallBtn'];
@@ -644,6 +666,21 @@
 
   document.getElementById('authBtn').addEventListener('click', async () => {
     if (!currentUser) return openLogin();
+    const menu = window.prompt(currentUser + '님 계정 메뉴\n1 로그아웃  2 선택정보 삭제  3 회원 탈퇴', '1');
+    if (menu === null) return;
+    if (menu.trim() === '2' || menu.trim() === '3') {
+      const isDelete = menu.trim() === '3';
+      if (!window.confirm(isDelete ? '탈퇴하면 내 글·댓글·계정 정보가 모두 삭제되며 되돌릴 수 없어요. 계속할까요?' : '연령대·성별·직업·지역·반려동물 정보를 삭제할까요? 글과 계정은 유지돼요.')) return;
+      const pw = window.prompt('확인을 위해 비밀번호를 입력해 주세요.');
+      if (!pw) return;
+      try {
+        await api('/api/auth/' + (isDelete ? 'delete-account' : 'delete-optional-info'), { password: pw });
+        if (isDelete) { currentUser=''; isAdmin=false; updateAuthUI(); await loadPosts(); showToast('탈퇴가 완료됐어요.'); }
+        else showToast('선택정보를 삭제했어요.');
+      } catch (e) { showToast(e.message); }
+      return;
+    }
+    if (menu.trim() !== '1') return;
     try {
       await api('/api/auth/logout', {});
       currentUser = '';
@@ -786,13 +823,14 @@
     e.preventDefault();
     const value = (id) => document.getElementById(id).value.trim();
     try {
-      await api('/api/posts', { category: value('postCategory'), title: value('postTitle'), body: value('postContent') });
+      const payload={ category: value('postCategory'), title: value('postTitle'), body: value('postContent') };
+      if (editingPostId) await api('/api/posts', { id: editingPostId, ...payload }, 'PATCH'); else await api('/api/posts', payload);
       e.target.reset();
       closeWriteModal();
       activeCategory = '전체';
       updateCategoryTabsUI();
       await loadPosts();
-      showToast('소중한 이야기가 등록되었어요! 🐾');
+      showToast('소중한 이야기가 저장되었어요! 🐾');
     } catch (err) { showToast(err.message); }
   });
 
