@@ -145,6 +145,7 @@
     }
     buildPosts();
     renderPosts();
+    const note=document.getElementById('communityNote'); if(note){ if(dbPosts.length===0){note.textContent='아직 실제 이웃 글이 없어요. 아래 “안내” 글은 예시예요. 첫 질문이나 이야기를 남겨보세요.';note.classList.remove('hidden');} else note.classList.add('hidden'); }
   }
 
   function showToast(msg) {
@@ -344,6 +345,7 @@
     tagsWrap.innerHTML = (post.tags || []).map((t) => `<span class="rounded-full bg-cream px-3 py-1 text-xs font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
 
     document.getElementById('detailLikeBtn').classList.toggle('hidden', isSample);
+    document.getElementById('detailReportBtn').classList.toggle('hidden', isSample);
     document.getElementById('detailLikeCount').textContent = post.likes;
     document.getElementById('detailBookmarkText').textContent = post.bookmarked ? '저장됨' : '저장하기';
 
@@ -412,6 +414,7 @@
     document.getElementById('loginNickname').classList.toggle('hidden', !registering);
     document.getElementById('loginNickname').required = registering;
     document.getElementById('signupProfileFields').classList.toggle('hidden', !registering);
+    const tc=document.getElementById('termsConsentWrap'); tc.classList.toggle('hidden', !registering); tc.classList.toggle('flex', registering);
     document.getElementById('authSubmitBtn').textContent = registering ? '회원가입 완료' : '로그인';
     document.getElementById('loginPassword').autocomplete = registering ? 'new-password' : 'current-password';
     document.getElementById('registerBtn').textContent = registering ? '이미 계정이 있나요? 로그인' : '처음이신가요? 회원가입';
@@ -441,6 +444,7 @@
     submit.textContent = '처리 중...';
     showAuthMessage('');
     try {
+      if (action === 'register' && !document.getElementById('termsConsent').checked) { showAuthMessage('이용약관과 개인정보처리방침에 동의해 주세요.'); submit.disabled=false; submit.textContent='회원가입 완료'; return; }
       const payload = { email: value('loginEmail'), password: document.getElementById('loginPassword').value };
       if (action === 'register') {
         payload.displayName = value('loginNickname');
@@ -599,7 +603,7 @@
     });
   });
 
-  ['headerWriteBtn', 'mobileWriteBtn', 'heroWriteBtn', 'communityWriteBtn', 'emptyWriteBtn', 'bannerJoinBtn', 'fabWriteBtn'].forEach((id) => {
+  ['headerWriteBtn', 'mobileWriteBtn', 'communityWriteBtn', 'emptyWriteBtn', 'bannerJoinBtn', 'fabWriteBtn'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('click', () => {
       document.getElementById('mobileMenu').classList.add('hidden');
@@ -607,6 +611,20 @@
     });
   });
 
+  const QUESTIONS=['오늘 산책에서 가장 기억에 남는 순간은?','우리 아이가 제일 좋아하는 간식은 무엇인가요?','처음 키울 때 가장 어려웠던 점은?','요즘 우리 아이의 귀여운 습관은?','산책 코스를 고를 때 무엇을 먼저 보세요?','털 관리, 다들 어떻게 하고 계세요?','우리 아이와 처음 만난 날을 기억하세요?'];
+  const todayQ=QUESTIONS[Math.floor(Date.now()/86400000)%QUESTIONS.length];
+  const tqEl=document.getElementById('todayQuestion'); if(tqEl) tqEl.textContent=todayQ;
+  function openWriteWith(category,title){ if(!currentUser) return openLogin(); openWriteModal(); document.getElementById('postCategory').value=category; if(title) document.getElementById('postTitle').value=title; }
+  const hq=document.getElementById('heroQuestionBtn'); if(hq) hq.addEventListener('click',()=>openWriteWith('질문·고민',''));
+  const tq=document.getElementById('todayQuestionBtn'); if(tq) tq.addEventListener('click',()=>openWriteWith('일상·놀이',todayQ));
+  document.getElementById('detailReportBtn').addEventListener('click', async () => {
+    const id=currentDetailId; if(!id) return;
+    if(!currentUser) return openLogin();
+    const reason=window.prompt('신고 사유를 골라 번호를 입력해 주세요.\n1 광고·홍보  2 비방·혐오  3 개인정보 노출  4 의료 단정·위험 정보  5 기타','5');
+    if(reason===null) return;
+    const map={'1':'광고·홍보','2':'비방·혐오','3':'개인정보 노출','4':'의료 단정·위험 정보','5':'기타'};
+    try{ const d=await api('/api/posts/'+id+'/report',{reason:map[reason.trim()]||'기타'}); showToast(d.already?'이미 신고한 글이에요.':'신고가 접수됐어요. 확인 후 조치할게요.'); }catch(e){ showToast(e.message); }
+  });
   document.getElementById('closeWriteModal').addEventListener('click', closeWriteModal);
   document.getElementById('cancelWriteBtn').addEventListener('click', closeWriteModal);
   document.getElementById('closeDetailModal').addEventListener('click', closeDetailModal);

@@ -5,6 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>포근한 발자국 | 반려동물 정보 나눔</title>
   <meta name="description" content="처음 만난 날부터 매일의 산책까지. 반려동물과 살아가는 이야기를 서로 나누는 따뜻한 커뮤니티, 포근한 발자국입니다." />
+  <link rel="canonical" href="https://dogcommunity.pages.dev/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="포근한 발자국" />
+  <meta property="og:title" content="포근한 발자국 | 반려동물 정보 나눔" />
+  <meta property="og:description" content="처음 만난 날부터 매일의 산책까지. 반려동물과 살아가는 이야기를 서로 나누는 따뜻한 커뮤니티, 포근한 발자국입니다." />
+  <meta property="og:url" content="https://dogcommunity.pages.dev/" />
+  <meta property="og:image" content="https://dogcommunity.pages.dev/banner-walk.jpg" />
+  <meta property="og:locale" content="ko_KR" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="포근한 발자국 | 반려동물 정보 나눔" />
+  <meta name="twitter:description" content="처음 만난 날부터 매일의 산책까지. 반려동물과 살아가는 이야기를 서로 나누는 따뜻한 커뮤니티, 포근한 발자국입니다." />
+  <meta name="twitter:image" content="https://dogcommunity.pages.dev/banner-walk.jpg" />
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"WebSite","name":"포근한 발자국","url":"https://dogcommunity.pages.dev/","description":"반려동물과 살아가는 이야기를 서로 나누는 따뜻한 커뮤니티","inLanguage":"ko-KR"}
+  </script>
   <!-- PWA(앱 설치) 설정 -->
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#B86F4B" />
@@ -143,13 +158,13 @@
           </p>
 
           <div class="mt-7 flex flex-wrap items-center gap-3">
-            <a href="#community" class="inline-flex items-center gap-2 rounded-full bg-forest px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-dark">
-              <span>이야기 둘러보기</span>
+            <button id="heroQuestionBtn" type="button" class="inline-flex items-center gap-2 rounded-full bg-forest px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-dark">
+              <span>궁금한 점 질문하기</span>
               <span aria-hidden="true">→</span>
-            </a>
-            <button id="heroWriteBtn" type="button" class="inline-flex items-center gap-2 rounded-full border border-[#E3D4C6] bg-white px-6 py-3.5 text-sm font-semibold text-ink transition hover:border-forest hover:text-forest">
-              <span>우리 이야기 쓰기</span>
             </button>
+            <a href="#community" class="inline-flex items-center gap-2 rounded-full border border-[#E3D4C6] bg-white px-6 py-3.5 text-sm font-semibold text-ink transition hover:border-forest hover:text-forest">
+              <span>이야기 둘러보기</span>
+            </a>
           </div>
 
           <div class="mt-6 flex items-center gap-3 text-sm text-muted">
@@ -278,6 +293,7 @@
         <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-sage-border pb-4">
           <div id="categoryTabs" class="flex flex-wrap items-center gap-2">
             <button type="button" data-cat="전체" class="cat-tab rounded-full bg-forest px-4 py-1.5 text-xs font-semibold text-white transition sm:text-sm">전체</button>
+            <button type="button" data-cat="질문·고민" class="cat-tab rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-muted transition hover:text-forest sm:text-sm">질문·고민</button>
             <button type="button" data-cat="건강·영양" class="cat-tab rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-muted transition hover:text-forest sm:text-sm">건강·영양</button>
             <button type="button" data-cat="훈련·산책" class="cat-tab rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-muted transition hover:text-forest sm:text-sm">훈련·산책</button>
             <button type="button" data-cat="일상·놀이" class="cat-tab rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-muted transition hover:text-forest sm:text-sm">일상·놀이</button>
@@ -303,6 +319,11 @@
           <button id="resetAllFiltersBtn" type="button" class="font-semibold text-forest hover:underline">전체 보기</button>
         </div>
 
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sage-border bg-white px-5 py-4">
+          <div><p class="text-xs font-semibold text-forest">오늘의 질문</p><p id="todayQuestion" class="mt-1 text-sm font-bold text-ink">오늘 산책에서 가장 기억에 남는 순간은?</p></div>
+          <button id="todayQuestionBtn" type="button" class="rounded-full bg-forest px-4 py-2 text-xs font-semibold text-white">답 남기기</button>
+        </div>
+        <p id="communityNote" class="mt-3 hidden text-xs text-muted"></p>
         <!-- 게시글 그리드 -->
         <div id="postsGrid" class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
 
@@ -358,6 +379,9 @@
       <div class="flex items-center gap-4">
         <a href="#topics" class="hover:text-forest">주제별 정보</a>
         <a href="#community" class="hover:text-forest">이웃 이야기</a>
+        <a href="/rules.html" class="hover:text-forest">운영 규칙</a>
+        <a href="/privacy.html" class="hover:text-forest">개인정보처리방침</a>
+        <a href="/terms.html" class="hover:text-forest">이용약관</a>
         <span>따뜻한 마음으로, 건강한 정보 나눔 🐾</span>
       </div>
     </div>
@@ -384,6 +408,7 @@
         <div>
           <label for="postCategory" class="block text-xs font-semibold text-muted">주제 선택</label>
           <select id="postCategory" class="mt-1 w-full rounded-xl border border-[#E8DCCF] bg-cream px-3 py-2.5 text-sm text-ink focus:border-forest focus:outline-none">
+            <option value="질문·고민">❓ 질문 · 고민</option>
             <option value="일상·놀이">🧸 일상 · 놀이</option>
             <option value="건강·영양">🥣 건강 · 영양</option>
             <option value="훈련·산책">🦮 훈련 · 산책</option>
@@ -401,7 +426,7 @@
           <textarea id="postContent" rows="5" required minlength="2" maxlength="5000" placeholder="아이와 함께한 일상이나 나누고 싶은 팁을 자유롭게 적어주세요." class="mt-1 w-full rounded-xl border border-[#E8DCCF] bg-cream px-3 py-2.5 text-sm text-ink focus:border-forest focus:outline-none"></textarea>
         </div>
 
-        <p class="text-[11px] leading-relaxed text-muted">작성자 닉네임은 로그인한 계정 이름으로 표시돼요.</p>
+        <p class="text-[11px] leading-relaxed text-muted">작성자 닉네임은 로그인한 계정 이름으로 표시돼요. 광고·비방·의료 단정은 <a href="/rules.html" class="font-semibold text-forest underline">운영 규칙</a>에 따라 제한될 수 있어요. 사진 첨부는 아직 준비 중이에요.</p>
 
         <div class="flex justify-end gap-2 pt-2">
           <button id="cancelWriteBtn" type="button" class="rounded-full border border-[#E8DCCF] px-5 py-2.5 text-sm font-semibold text-muted hover:bg-gray-50">취소</button>
@@ -444,6 +469,7 @@
             <span>🔖</span>
             <span id="detailBookmarkText">저장하기</span>
           </button>
+          <button id="detailReportBtn" type="button" class="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[#E9DCCE] px-4 py-1.5 text-xs font-semibold text-muted transition hover:border-red-300 hover:text-red-600"><span>🚩</span><span>신고</span></button>
         </div>
 
         <!-- 댓글 영역 -->
@@ -502,6 +528,7 @@
           <label class="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted"><input id="profileConsent" type="checkbox" class="mt-0.5"><span>선택정보 수집·이용에 동의합니다. 동의하지 않아도 회원가입과 기본 서비스 이용이 가능합니다.</span></label>
         </details>
         <p id="passwordHint" class="text-[11px] leading-relaxed text-muted">비밀번호는 10자 이상(10~128자)이어야 합니다.</p>
+        <label id="termsConsentWrap" class="hidden items-start gap-2 text-xs leading-relaxed text-muted"><input id="termsConsent" type="checkbox" class="mt-0.5"><span><a href="/terms.html" target="_blank" class="font-semibold text-forest underline">이용약관</a>과 <a href="/privacy.html" target="_blank" class="font-semibold text-forest underline">개인정보처리방침</a>에 동의합니다. (필수)</span></label>
         <p id="authMessage" role="status" aria-live="polite" class="hidden rounded-xl bg-[#FFF1ED] px-3 py-2 text-xs leading-relaxed text-red-700"></p>
         <button id="authSubmitBtn" type="submit" class="w-full rounded-full bg-forest py-2.5 text-sm font-semibold text-white transition hover:bg-forest-dark disabled:cursor-wait disabled:opacity-60">로그인</button>
         <button id="registerBtn" type="button" class="w-full py-1 text-xs font-semibold text-forest underline">처음이신가요? 회원가입</button>
