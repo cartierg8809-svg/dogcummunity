@@ -846,7 +846,7 @@
 
 // 오늘 루틴 체크 (이 기기 기록만, 포인트·연속 기록 없음)
 (function(){
-  var key='pogeun-routine-'+new Date().toISOString().slice(0,10);
+  var _d=new Date(); var key='pogeun-routine-'+_d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0');
   var state={}; try{state=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
   function render(){
     document.querySelectorAll('.routine-btn').forEach(function(b){
