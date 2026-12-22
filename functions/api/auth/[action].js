@@ -1,4 +1,4 @@
-import { hashPassword, verifyPassword, sha256, sessionCookie, currentUser, isAdminUser, SESSION_SECONDS } from "../../_lib/auth.js";
+import { hashPassword, verifyPassword, sha256, sessionCookie, currentUser, isAdminUser, isCrossOrigin, SESSION_SECONDS } from "../../_lib/auth.js";
 
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), { status, headers: { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store", ...headers } });
 const id = () => crypto.randomUUID();
@@ -12,6 +12,7 @@ const petAgeGroups = ["1세 미만","1~3세","4~7세","8~10세","11세 이상","
 
 async function handleAuthRequest({ request, env, params }) {
   if (request.method !== "POST" && !(params.action === "me" && request.method === "GET")) return json({error:"Method not allowed"},405);
+  if (isCrossOrigin(request)) return json({error:"허용되지 않은 요청 출처입니다."},403);
   const action = params.action;
   if (action === "me") {
     const user = await currentUser(request, env);

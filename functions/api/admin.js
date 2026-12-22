@@ -1,4 +1,4 @@
-import { currentUser, isAdminUser } from "../_lib/auth.js";
+import { currentUser, isAdminUser, isCrossOrigin } from "../_lib/auth.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -7,6 +7,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 
 export async function onRequest({ request, env }) {
   if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (isCrossOrigin(request)) return json({ error: "허용되지 않은 요청 출처입니다." }, 403);
 
   const user = await currentUser(request, env);
   if (!user) return json({ error: "관리자 로그인이 필요합니다." }, 401);

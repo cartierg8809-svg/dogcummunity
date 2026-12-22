@@ -1,6 +1,7 @@
-import { currentUser } from "../../../_lib/auth.js";
+import { currentUser, isCrossOrigin } from "../../../_lib/auth.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 export async function onRequest({request,env,params}){
+ if(isCrossOrigin(request))return json({error:"허용되지 않은 요청 출처입니다."},403);
  const postId=String(params.id||"");
  if(request.method==="GET"){
   const rows=await env.DB.prepare("SELECT c.id,c.body,c.created_at,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.created_at ASC LIMIT 100").bind(postId).all();

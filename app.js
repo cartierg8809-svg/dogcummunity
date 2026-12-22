@@ -313,7 +313,7 @@
           <div class="mt-4 flex items-center justify-between border-t border-[#F0EFE8] pt-3 text-xs text-muted">
             <span class="font-semibold text-ink">${escapeHtml(post.author)}</span>
             <div class="flex items-center gap-3">
-              <button type="button" data-action="like" data-id="${post.id}" aria-label="좋아요" class="inline-flex items-center gap-1 transition hover:text-forest ${post.liked ? 'font-bold text-rose-500' : ''}">
+              <button type="button" data-action="like" data-id="${escapeHtml(post.id)}" aria-label="좋아요" class="inline-flex items-center gap-1 transition hover:text-forest ${post.liked ? 'font-bold text-rose-500' : ''}">
                 <span>${post.liked ? '❤️' : '🤍'}</span>
                 <span>${post.likes}</span>
               </button>
@@ -321,7 +321,7 @@
                 <span>💬</span>
                 <span>${post.commentCount}</span>
               </span>
-              <button type="button" data-action="bookmark" data-id="${post.id}" aria-label="저장" class="transition hover:text-forest ${post.bookmarked ? 'text-forest' : ''}">
+              <button type="button" data-action="bookmark" data-id="${escapeHtml(post.id)}" aria-label="저장" class="transition hover:text-forest ${post.bookmarked ? 'text-forest' : ''}">
                 ${post.bookmarked ? '🔖' : '📑'}
               </button>
             </div>
@@ -936,6 +936,30 @@
       else html+='<br>며칠 기록하면 평소와 다른 모습을 알아차리기 쉬워져요.';
       w.innerHTML=html;
     }
+    // 이번 달 점 요약 (기존 7일 점 확장, 이 기기 기록만)
+    var monthEl=document.getElementById('routineMonth');
+    if(monthEl){
+      var year=today.getFullYear(), month=today.getMonth();
+      var firstDay=new Date(year,month,1), lastDate=new Date(year,month+1,0).getDate();
+      var mCounts={walk:0,meal:0,water:0}, mRecorded=0, mDiff=0, cells='';
+      for(var blank=0;blank<firstDay.getDay();blank++) cells+='<span aria-hidden="true"></span>';
+      for(var date=1;date<=lastDate;date++){
+        var d2=new Date(year,month,date), s2=date<=today.getDate()?load(d2):{};
+        var has=Object.keys(s2).length>0;
+        var diff=Object.keys(labels).some(function(k){return s2[k]==='diff'});
+        if(has)mRecorded++; if(diff)mDiff++;
+        Object.keys(mCounts).forEach(function(k){if(s2[k])mCounts[k]++});
+        var dot=date>today.getDate()?'·':(diff?'🟠':(has?'🟢':'⚪'));
+        var status=date>today.getDate()?'아직 오지 않은 날':(diff?'평소와 다름 기록':(has?'기록 있음':'기록 없음'));
+        var ring=date===today.getDate()?' outline:2px solid #4A7C59; outline-offset:1px; border-radius:9999px;':'';
+        cells+='<span role="img" aria-label="'+(month+1)+'월 '+date+'일 '+status+'" title="'+(month+1)+'월 '+date+'일 · '+status+'" style="display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15;'+ring+'"><span aria-hidden="true">'+dot+'</span><span aria-hidden="true" style="font-size:9px">'+date+'</span></span>';
+      }
+      monthEl.innerHTML='<b class="text-ink">'+year+'년 '+(month+1)+'월 기록</b> · 기록한 날 '+mRecorded+'일'
+        +'<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:10px;margin-top:6px"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>'
+        +'<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px 2px;text-align:center;margin-top:2px">'+cells+'</div>'
+        +'<div class="mt-2"><span class="text-[11px]">🟢 기록 · 🟠 평소와 다름 · ⚪ 기록 없음</span><br>🦮 산책 '+mCounts.walk+'일 · 🍚 밥 '+mCounts.meal+'일 · 💧 물 '+mCounts.water+'일'+(mDiff?' · 평소와 달랐던 날 '+mDiff+'일':'')+'</div>'
+        +'<p class="mt-1 text-[11px] leading-4">점수는 없어요. 이 기기에만 저장되는 기록이며 의료 진단이 아니에요.</p>';
+    }
   }
   document.querySelectorAll('.routine-btn').forEach(function(b){
     b.addEventListener('click',function(){state[b.dataset.routine]=!state[b.dataset.routine];save();render();});
@@ -961,6 +985,6 @@
     });
   });
   var memo=document.getElementById('routineMemo');
-  if(memo) memo.addEventListener('input',function(){state.memo=memo.value.trim();if(!state.memo)delete state.memo;save();});
+  if(memo) memo.addEventListener('input',function(){state.memo=memo.value.trim();if(!state.memo)delete state.memo;save();render();});
   render();
 })();
