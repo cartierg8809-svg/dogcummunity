@@ -876,25 +876,61 @@
   }
 })();
 
-// 오늘 루틴 체크 (이 기기 기록만, 포인트·연속 기록 없음)
+// 오늘 하루 루틴 기록 (이 기기 기록만, 포인트·연속 기록 없음)
+// 건강 진단이 아니라 평소와 다른 모습을 알아차리는 기록
 (function(){
-  var _d=new Date(); var key='pogeun-routine-'+_d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0');
-  var state={}; try{state=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
+  function dayKey(d){return 'pogeun-routine-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function load(d){try{return JSON.parse(localStorage.getItem(dayKey(d)))||{}}catch(e){return{}}}
+  var today=new Date(); var key=dayKey(today); var state=load(today);
+  var labels={appetite:'식욕이',energy:'활력이',stool:'배변이'};
+  function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}}
   function render(){
     document.querySelectorAll('.routine-btn').forEach(function(b){
       var on=!!state[b.dataset.routine];
       b.setAttribute('aria-pressed', on?'true':'false');
       b.style.background=on?'#EAF3EC':''; b.style.borderColor=on?'#4A7C59':'';
     });
-    var n=Object.values(state).filter(Boolean).length;
+    document.querySelectorAll('.cond-btn').forEach(function(b){
+      var on=state[b.dataset.cond]===b.dataset.val;
+      b.setAttribute('aria-pressed', on?'true':'false');
+      if(on && b.dataset.val==='diff'){b.style.background='#FDF0E4';b.style.borderColor='#D9A05B';}
+      else if(on){b.style.background='#EAF3EC';b.style.borderColor='#4A7C59';}
+      else{b.style.background='';b.style.borderColor='';}
+    });
+    var n=['walk','meal','water'].filter(function(k){return state[k]}).length;
     var m=document.getElementById('routineMsg');
     if(m) m.textContent=n?('오늘 '+n+'가지 챙겼어요. 수고하셨어요.'):'';
+    // 최근 7일 요약
+    var days=[]; for(var i=6;i>=0;i--){var d=new Date(today); d.setDate(today.getDate()-i); days.push(load(d));}
+    var recorded=days.filter(function(s){return Object.keys(s).length}).length;
+    var counts={walk:0,meal:0,water:0};
+    days.forEach(function(s){Object.keys(counts).forEach(function(k){if(s[k])counts[k]++})});
+    var notices=[];
+    Object.keys(labels).forEach(function(k){
+      var diffDays=days.filter(function(s){return s[k]==='diff'}).length;
+      var streak=0; for(var j=days.length-1;j>=0;j--){if(days[j][k]==='diff')streak++;else break;}
+      if(streak>=2) notices.push(labels[k]+' 평소와 다른 날이 '+streak+'일 이어지고 있어요.');
+      else if(diffDays>=3) notices.push('최근 7일 중 '+diffDays+'일, '+labels[k]+' 평소와 달랐어요.');
+    });
+    var todayDiff=Object.keys(labels).filter(function(k){return state[k]==='diff'});
+    if(todayDiff.length>=2 && !notices.length) notices.push('오늘은 '+todayDiff.map(function(k){return labels[k]}).join('·')+' 평소와 달라요. 하루 더 지켜봐 주세요.');
+    var w=document.getElementById('routineWeek');
+    if(w){
+      var html='<b class="text-ink">최근 7일 기록</b> · 기록한 날 '+recorded+'일<br>🦮 산책 '+counts.walk+'일 · 🍚 밥 '+counts.meal+'일 · 💧 물 '+counts.water+'일';
+      if(notices.length) html+='<br><span class="font-semibold text-[#9A6B2F]">🌿 '+notices.join(' ')+' 기록만으로 판단할 수는 없으니, 걱정되면 수의사에게 상담해 보세요.</span>';
+      else if(recorded>=3) html+='<br>평소와 크게 다른 패턴은 보이지 않아요.';
+      else html+='<br>며칠 기록하면 평소와 다른 모습을 알아차리기 쉬워져요.';
+      w.innerHTML=html;
+    }
   }
   document.querySelectorAll('.routine-btn').forEach(function(b){
+    b.addEventListener('click',function(){state[b.dataset.routine]=!state[b.dataset.routine];save();render();});
+  });
+  document.querySelectorAll('.cond-btn').forEach(function(b){
     b.addEventListener('click',function(){
-      state[b.dataset.routine]=!state[b.dataset.routine];
-      try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}
-      render();
+      if(state[b.dataset.cond]===b.dataset.val) delete state[b.dataset.cond];
+      else state[b.dataset.cond]=b.dataset.val;
+      save();render();
     });
   });
   render();
