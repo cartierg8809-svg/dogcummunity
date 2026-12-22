@@ -5,6 +5,10 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'
 
+/admin
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
 /admin.html
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store

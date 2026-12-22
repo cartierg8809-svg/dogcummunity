@@ -887,7 +887,8 @@
   function load(d){try{return JSON.parse(localStorage.getItem(dayKey(d)))||{}}catch(e){return{}}}
   var today=new Date(); var key=dayKey(today); var state=load(today);
   var labels={appetite:'식욕이',energy:'활력이',stool:'배변이',vomit:'구토가'}; var condKeys=['appetite','energy','stool'];
-  function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}}
+  function hasRecord(s){return ['walk','meal','water'].some(function(k){return !!s[k]})||Object.keys(labels).some(function(k){return s[k]==='same'||s[k]==='diff'})||!!(s.memo&&String(s.memo).trim());}
+  function save(){try{Object.keys(state).forEach(function(k){if(!state[k])delete state[k]});if(!state.walk)delete state.walkMin;if(hasRecord(state))localStorage.setItem(key,JSON.stringify(state));else localStorage.removeItem(key);}catch(e){}}
   function render(){
     document.querySelectorAll('.routine-btn').forEach(function(b){
       var on=!!state[b.dataset.routine];
@@ -915,7 +916,7 @@
     if(m) m.textContent=n?('오늘 '+n+'가지 챙겼어요. 수고하셨어요.'):'';
     // 최근 7일 요약
     var days=[]; for(var i=6;i>=0;i--){var d=new Date(today); d.setDate(today.getDate()-i); days.push(load(d));}
-    var recorded=days.filter(function(s){return Object.keys(s).length}).length;
+    var recorded=days.filter(function(s){return hasRecord(s)}).length;
     var counts={walk:0,meal:0,water:0};
     days.forEach(function(s){Object.keys(counts).forEach(function(k){if(s[k])counts[k]++})});
     var notices=[];
@@ -929,7 +930,7 @@
     if(todayDiff.length>=2 && !notices.length) notices.push('오늘은 '+todayDiff.map(function(k){return labels[k]}).join('·')+' 평소와 달라요. 하루 더 지켜봐 주세요.');
     var w=document.getElementById('routineWeek');
     if(w){
-      var dots=days.map(function(s){var diff=Object.keys(labels).some(function(k){return s[k]==='diff'});return diff?'🟠':(Object.keys(s).length?'🟢':'⚪')}).join(' ');
+      var dots=days.map(function(s){var diff=Object.keys(labels).some(function(k){return s[k]==='diff'});return diff?'🟠':(hasRecord(s)?'🟢':'⚪')}).join(' ');
       var html='<b class="text-ink">최근 7일 기록</b> · 기록한 날 '+recorded+'일<br><span aria-label="최근 7일 상태">'+dots+'</span> <span class="text-[11px]">🟢 기록 · 🟠 평소와 다름</span><br>🦮 산책 '+counts.walk+'일 · 🍚 밥 '+counts.meal+'일 · 💧 물 '+counts.water+'일';
       if(notices.length) html+='<br><span class="font-semibold text-[#9A6B2F]">🌿 '+notices.join(' ')+' 기록만으로 판단할 수는 없으니, 걱정되면 수의사에게 상담해 보세요.</span>';
       else if(recorded>=3) html+='<br>평소와 크게 다른 패턴은 보이지 않아요.';
@@ -945,7 +946,7 @@
       for(var blank=0;blank<firstDay.getDay();blank++) cells+='<span aria-hidden="true"></span>';
       for(var date=1;date<=lastDate;date++){
         var d2=new Date(year,month,date), s2=date<=today.getDate()?load(d2):{};
-        var has=Object.keys(s2).length>0;
+        var has=hasRecord(s2);
         var diff=Object.keys(labels).some(function(k){return s2[k]==='diff'});
         if(has)mRecorded++; if(diff)mDiff++;
         Object.keys(mCounts).forEach(function(k){if(s2[k])mCounts[k]++});
@@ -962,7 +963,7 @@
     }
   }
   document.querySelectorAll('.routine-btn').forEach(function(b){
-    b.addEventListener('click',function(){state[b.dataset.routine]=!state[b.dataset.routine];save();render();});
+    b.addEventListener('click',function(){var k=b.dataset.routine;if(state[k]){delete state[k];if(k==='walk')delete state.walkMin;}else state[k]=true;save();render();});
   });
   var allBtn=document.getElementById('condAllSame');
   if(allBtn) allBtn.addEventListener('click',function(){
