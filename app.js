@@ -183,7 +183,7 @@
     }
     buildPosts();
     renderPosts();
-    const note=document.getElementById('communityNote'); if(note){ if(dbPosts.length===0){note.textContent='아직 실제 이웃 글이 없어요. 아래 “안내” 글은 예시예요. 첫 질문이나 이야기를 남겨보세요.';note.classList.remove('hidden');} else note.classList.add('hidden'); }
+    const note=document.getElementById('communityNote'); if(note){ if(dbPosts.length===0){note.textContent='아직 실제 이웃 글이 없어요. 아래 “안내” 글은 예시예요.';note.classList.remove('hidden');} else note.classList.add('hidden'); }
   }
 
   function showToast(msg) {
@@ -277,6 +277,13 @@
 
     grid.innerHTML = '';
     if (filtered.length === 0) {
+      const et = document.getElementById('emptyTitle');
+      const ed = document.getElementById('emptyDesc');
+      if (et && ed) {
+        if (savedOnly && !searchQuery.trim()) { et.textContent = '저장한 글이 아직 없어요'; ed.textContent = '마음에 드는 글의 🔖를 눌러 저장해 보세요.'; }
+        else if (searchQuery.trim()) { et.textContent = '검색 결과가 없어요'; ed.textContent = '검색어를 바꾸거나 첫 번째 이야기를 직접 남겨보세요.'; }
+        else { et.textContent = '조건에 맞는 이야기가 아직 없어요'; ed.textContent = '다른 주제를 보거나 첫 번째 이야기를 직접 남겨보세요.'; }
+      }
       emptyState.classList.remove('hidden');
       emptyState.classList.add('flex');
       return;
@@ -313,7 +320,7 @@
           <div class="mt-4 flex items-center justify-between border-t border-[#F0EFE8] pt-3 text-xs text-muted">
             <span class="font-semibold text-ink">${escapeHtml(post.author)}</span>
             <div class="flex items-center gap-3">
-              <button type="button" data-action="like" data-id="${escapeHtml(post.id)}" aria-label="좋아요" class="inline-flex items-center gap-1 transition hover:text-forest ${post.liked ? 'font-bold text-rose-500' : ''}">
+              <button type="button" data-action="like" data-id="${escapeHtml(post.id)}" aria-label="좋아요" class="inline-flex items-center gap-1 p-1 transition hover:text-forest ${post.liked ? 'font-bold text-rose-500' : ''}">
                 <span>${post.liked ? '❤️' : '🤍'}</span>
                 <span>${post.likes}</span>
               </button>
@@ -321,7 +328,7 @@
                 <span>💬</span>
                 <span>${post.commentCount}</span>
               </span>
-              <button type="button" data-action="bookmark" data-id="${escapeHtml(post.id)}" aria-label="저장" class="transition hover:text-forest ${post.bookmarked ? 'text-forest' : ''}">
+              <button type="button" data-action="bookmark" data-id="${escapeHtml(post.id)}" aria-label="저장" class="p-1 transition hover:text-forest ${post.bookmarked ? 'text-forest' : ''}">
                 ${post.bookmarked ? '🔖' : '📑'}
               </button>
             </div>
@@ -336,8 +343,8 @@
     document.querySelectorAll('.cat-tab').forEach((btn) => {
       const active = btn.dataset.cat === activeCategory;
       btn.className = active
-        ? 'cat-tab rounded-full bg-forest px-4 py-1.5 text-xs font-semibold text-white transition sm:text-sm'
-        : 'cat-tab rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-muted transition hover:text-forest sm:text-sm';
+        ? 'cat-tab rounded-full bg-forest px-4 py-2 text-xs font-semibold text-white transition sm:text-sm'
+        : 'cat-tab rounded-full bg-white px-4 py-2 text-xs font-semibold text-muted transition hover:text-forest sm:text-sm';
     });
   }
 
@@ -931,10 +938,10 @@
     var w=document.getElementById('routineWeek');
     if(w){
       var dots=days.map(function(s){var diff=Object.keys(labels).some(function(k){return s[k]==='diff'});return diff?'🟠':(hasRecord(s)?'🟢':'⚪')}).join(' ');
-      var html='<b class="text-ink">최근 7일 기록</b> · 기록한 날 '+recorded+'일<br><span aria-label="최근 7일 상태">'+dots+'</span> <span class="text-[11px]">🟢 기록 · 🟠 평소와 다름</span><br>🦮 산책 '+counts.walk+'일 · 🍚 밥 '+counts.meal+'일 · 💧 물 '+counts.water+'일';
+      var html='<b class="text-ink">최근 7일</b> · 기록한 날 '+recorded+'일<br><span aria-label="최근 7일 상태">'+dots+'</span> <span class="text-[11px]">🟢 기록 · 🟠 평소와 다름</span><br>🦮 산책 '+counts.walk+'일 · 🍚 밥 '+counts.meal+'일 · 💧 물 '+counts.water+'일';
       if(notices.length) html+='<br><span class="font-semibold text-[#9A6B2F]">🌿 '+notices.join(' ')+' 기록만으로 판단할 수는 없으니, 걱정되면 수의사에게 상담해 보세요.</span>';
-      else if(recorded>=3) html+='<br>평소와 크게 다른 패턴은 보이지 않아요.';
-      else html+='<br>며칠 기록하면 평소와 다른 모습을 알아차리기 쉬워져요.';
+      else if(recorded>=3) html+='<br>평소와 크게 다른 모습은 없어요.';
+      else html+='<br>며칠 기록하면 변화를 알아차리기 쉬워요.';
       w.innerHTML=html;
     }
     // 이번 달 점 요약 (기존 7일 점 확장, 이 기기 기록만)
@@ -959,7 +966,7 @@
         +'<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:10px;margin-top:6px"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>'
         +'<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px 2px;text-align:center;margin-top:2px">'+cells+'</div>'
         +'<div class="mt-2"><span class="text-[11px]">🟢 기록 · 🟠 평소와 다름 · ⚪ 기록 없음</span><br>🦮 산책 '+mCounts.walk+'일 · 🍚 밥 '+mCounts.meal+'일 · 💧 물 '+mCounts.water+'일'+(mDiff?' · 평소와 달랐던 날 '+mDiff+'일':'')+'</div>'
-        +'<p class="mt-1 text-[11px] leading-4">점수는 없어요. 이 기기에만 저장되는 기록이며 의료 진단이 아니에요.</p>';
+        +'<p class="mt-1 text-[11px] leading-4">점수는 없어요. 이 기기 기록이며 진단이 아니에요.</p>';
     }
   }
   document.querySelectorAll('.routine-btn').forEach(function(b){
