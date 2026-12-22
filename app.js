@@ -843,3 +843,27 @@
     });
   }
 })();
+
+// 오늘 루틴 체크 (이 기기 기록만, 포인트·연속 기록 없음)
+(function(){
+  var key='pogeun-routine-'+new Date().toISOString().slice(0,10);
+  var state={}; try{state=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
+  function render(){
+    document.querySelectorAll('.routine-btn').forEach(function(b){
+      var on=!!state[b.dataset.routine];
+      b.setAttribute('aria-pressed', on?'true':'false');
+      b.style.background=on?'#EAF3EC':''; b.style.borderColor=on?'#4A7C59':'';
+    });
+    var n=Object.values(state).filter(Boolean).length;
+    var m=document.getElementById('routineMsg');
+    if(m) m.textContent=n?('오늘 '+n+'가지 챙겼어요. 수고하셨어요.'):'';
+  }
+  document.querySelectorAll('.routine-btn').forEach(function(b){
+    b.addEventListener('click',function(){
+      state[b.dataset.routine]=!state[b.dataset.routine];
+      try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}
+      render();
+    });
+  });
+  render();
+})();

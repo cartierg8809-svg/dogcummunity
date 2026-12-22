@@ -323,6 +323,16 @@
           <div><p class="text-xs font-semibold text-forest">오늘의 질문</p><p id="todayQuestion" class="mt-1 text-sm font-bold text-ink">오늘 산책에서 가장 기억에 남는 순간은?</p></div>
           <button id="todayQuestionBtn" type="button" class="rounded-full bg-forest px-4 py-2 text-xs font-semibold text-white">답 남기기</button>
         </div>
+        <div class="mt-4 rounded-2xl border border-sage-border bg-white px-5 py-4">
+          <p class="text-xs font-semibold text-forest">오늘 우리 아이 루틴</p>
+          <p class="mt-1 text-xs text-muted">산책·밥·물, 한 것만 가볍게 체크해요. 못 한 날도 괜찮아요. 기록은 이 기기에만 남아요.</p>
+          <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="오늘 반려견 루틴 체크">
+            <button type="button" class="routine-btn rounded-full border border-[#E9DCCE] bg-white px-4 py-2 text-xs font-semibold" data-routine="walk" aria-pressed="false">🦮 산책했어요</button>
+            <button type="button" class="routine-btn rounded-full border border-[#E9DCCE] bg-white px-4 py-2 text-xs font-semibold" data-routine="meal" aria-pressed="false">🍚 밥 먹었어요</button>
+            <button type="button" class="routine-btn rounded-full border border-[#E9DCCE] bg-white px-4 py-2 text-xs font-semibold" data-routine="water" aria-pressed="false">💧 물 갈아줬어요</button>
+          </div>
+          <p id="routineMsg" class="mt-2 text-xs text-muted" role="status"></p>
+        </div>
         <p id="communityNote" class="mt-3 hidden text-xs text-muted"></p>
         <!-- 게시글 그리드 -->
         <div id="postsGrid" class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
