@@ -882,7 +882,7 @@
   function dayKey(d){return 'pogeun-routine-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
   function load(d){try{return JSON.parse(localStorage.getItem(dayKey(d)))||{}}catch(e){return{}}}
   var today=new Date(); var key=dayKey(today); var state=load(today);
-  var labels={appetite:'식욕이',energy:'활력이',stool:'배변이'};
+  var labels={appetite:'식욕이',energy:'활력이',stool:'배변이',vomit:'구토가'}; var condKeys=['appetite','energy','stool'];
   function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}}
   function render(){
     document.querySelectorAll('.routine-btn').forEach(function(b){
@@ -890,13 +890,22 @@
       b.setAttribute('aria-pressed', on?'true':'false');
       b.style.background=on?'#EAF3EC':''; b.style.borderColor=on?'#4A7C59':'';
     });
-    document.querySelectorAll('.cond-btn').forEach(function(b){
-      var on=state[b.dataset.cond]===b.dataset.val;
+    var allSame=condKeys.every(function(k){return state[k]==='same'}) && state.vomit!=='diff';
+    var allBtn=document.getElementById('condAllSame');
+    if(allBtn){allBtn.setAttribute('aria-pressed',allSame?'true':'false');allBtn.style.background=allSame?'#EAF3EC':'';allBtn.style.borderColor=allSame?'#4A7C59':'';}
+    document.querySelectorAll('.cond-diff-btn').forEach(function(b){
+      var on=state[b.dataset.cond]==='diff';
       b.setAttribute('aria-pressed', on?'true':'false');
-      if(on && b.dataset.val==='diff'){b.style.background='#FDF0E4';b.style.borderColor='#D9A05B';}
-      else if(on){b.style.background='#EAF3EC';b.style.borderColor='#4A7C59';}
-      else{b.style.background='';b.style.borderColor='';}
+      b.style.background=on?'#FDF0E4':''; b.style.borderColor=on?'#D9A05B':'';
     });
+    var wm=document.getElementById('walkMinRow');
+    if(wm){wm.classList.toggle('hidden',!state.walk);wm.classList.toggle('flex',!!state.walk);}
+    document.querySelectorAll('.walkmin-btn').forEach(function(b){
+      var on=String(state.walkMin||'')===b.dataset.min;
+      b.style.background=on?'#EAF3EC':'';b.style.borderColor=on?'#4A7C59':'';
+    });
+    var memo=document.getElementById('routineMemo');
+    if(memo && document.activeElement!==memo) memo.value=state.memo||'';
     var n=['walk','meal','water'].filter(function(k){return state[k]}).length;
     var m=document.getElementById('routineMsg');
     if(m) m.textContent=n?('오늘 '+n+'가지 챙겼어요. 수고하셨어요.'):'';
@@ -916,7 +925,8 @@
     if(todayDiff.length>=2 && !notices.length) notices.push('오늘은 '+todayDiff.map(function(k){return labels[k]}).join('·')+' 평소와 달라요. 하루 더 지켜봐 주세요.');
     var w=document.getElementById('routineWeek');
     if(w){
-      var html='<b class="text-ink">최근 7일 기록</b> · 기록한 날 '+recorded+'일<br>🦮 산책 '+counts.walk+'일 · 🍚 밥 '+counts.meal+'일 · 💧 물 '+counts.water+'일';
+      var dots=days.map(function(s){var diff=Object.keys(labels).some(function(k){return s[k]==='diff'});return diff?'🟠':(Object.keys(s).length?'🟢':'⚪')}).join(' ');
+      var html='<b class="text-ink">최근 7일 기록</b> · 기록한 날 '+recorded+'일<br><span aria-label="최근 7일 상태">'+dots+'</span> <span class="text-[11px]">🟢 기록 · 🟠 평소와 다름</span><br>🦮 산책 '+counts.walk+'일 · 🍚 밥 '+counts.meal+'일 · 💧 물 '+counts.water+'일';
       if(notices.length) html+='<br><span class="font-semibold text-[#9A6B2F]">🌿 '+notices.join(' ')+' 기록만으로 판단할 수는 없으니, 걱정되면 수의사에게 상담해 보세요.</span>';
       else if(recorded>=3) html+='<br>평소와 크게 다른 패턴은 보이지 않아요.';
       else html+='<br>며칠 기록하면 평소와 다른 모습을 알아차리기 쉬워져요.';
@@ -926,12 +936,27 @@
   document.querySelectorAll('.routine-btn').forEach(function(b){
     b.addEventListener('click',function(){state[b.dataset.routine]=!state[b.dataset.routine];save();render();});
   });
-  document.querySelectorAll('.cond-btn').forEach(function(b){
+  var allBtn=document.getElementById('condAllSame');
+  if(allBtn) allBtn.addEventListener('click',function(){
+    var allSame=condKeys.every(function(k){return state[k]==='same'}) && state.vomit!=='diff';
+    if(allSame){condKeys.forEach(function(k){delete state[k]});}
+    else{condKeys.forEach(function(k){state[k]='same'});delete state.vomit;}
+    save();render();
+  });
+  document.querySelectorAll('.cond-diff-btn').forEach(function(b){
     b.addEventListener('click',function(){
-      if(state[b.dataset.cond]===b.dataset.val) delete state[b.dataset.cond];
-      else state[b.dataset.cond]=b.dataset.val;
+      if(state[b.dataset.cond]==='diff') delete state[b.dataset.cond];
+      else state[b.dataset.cond]='diff';
       save();render();
     });
   });
+  document.querySelectorAll('.walkmin-btn').forEach(function(b){
+    b.addEventListener('click',function(){
+      if(String(state.walkMin||'')===b.dataset.min) delete state.walkMin; else state.walkMin=Number(b.dataset.min);
+      save();render();
+    });
+  });
+  var memo=document.getElementById('routineMemo');
+  if(memo) memo.addEventListener('input',function(){state.memo=memo.value.trim();if(!state.memo)delete state.memo;save();});
   render();
 })();
