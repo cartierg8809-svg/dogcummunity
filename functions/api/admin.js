@@ -73,10 +73,13 @@ export async function onRequest({ request, env }) {
     ? await postStmt.bind(`%${postQ}%`, `%${postQ}%`, `%${postQ}%`).all()
     : await postStmt.all();
 
-  const recentReports = await env.DB.prepare(`SELECT r.id, r.reason, r.created_at, r.post_id, p.title,
+  const recentReports = await env.DB.prepare(`SELECT r.id, r.reason, r.created_at, r.post_id, r.comment_id,
+    p.title AS post_title, c.body AS comment_body,
+    CASE WHEN r.comment_id IS NOT NULL THEN 'comment' ELSE 'post' END AS target_type,
     reporter.display_name AS reporter_name
     FROM reports r
     LEFT JOIN posts p ON p.id=r.post_id
+    LEFT JOIN comments c ON c.id=r.comment_id
     JOIN users reporter ON reporter.id=r.reporter_id
     ORDER BY r.created_at DESC LIMIT 50`).all();
 
