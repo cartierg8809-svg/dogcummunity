@@ -49,7 +49,7 @@ export function ensureSchema(env) {
           window_start INTEGER NOT NULL,
           count INTEGER NOT NULL DEFAULT 0,
           PRIMARY KEY(user_id, action)
-        )`)
+        )`),
       ]);
       const reportCols = await env.DB.prepare("PRAGMA table_info(reports)").all();
       const reportNames = (reportCols.results || []).map((c) => c.name);
