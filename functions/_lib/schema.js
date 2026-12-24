@@ -26,6 +26,11 @@ export function ensureSchema(env) {
           used_at INTEGER,
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`),
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS recovery_codes (
+          user_id TEXT PRIMARY KEY,
+          code_hash TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        )`),
         env.DB.prepare(`CREATE TABLE IF NOT EXISTS auth_rate_limits (
           key_hash TEXT PRIMARY KEY,
           window_start INTEGER NOT NULL,

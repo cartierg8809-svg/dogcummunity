@@ -242,7 +242,7 @@
     const authBtn = document.getElementById('authBtn');
     if (currentUser) {
       authBtn.textContent = currentUser + '님';
-      authBtn.title = '계정 메뉴 (로그아웃·선택정보 삭제·탈퇴)';
+      authBtn.title = '계정 메뉴 (로그아웃·복구 코드 재발급·선택정보 삭제·탈퇴)';
     } else {
       authBtn.textContent = '로그인';
       authBtn.title = '';
@@ -499,21 +499,23 @@
     const registering = authMode === 'register';
     const resetting = authMode === 'reset-request' || authMode === 'reset-confirm';
     document.getElementById('loginEmail').closest('.relative').classList.toggle('hidden', authMode === 'reset-confirm');
-    document.getElementById('loginPassword').closest('.relative').classList.toggle('hidden', authMode === 'reset-request');
+    document.getElementById('loginPassword').closest('.relative').classList.remove('hidden');
+    document.getElementById('recoveryCodeInputWrap').classList.toggle('hidden', authMode !== 'reset-request');
+    document.getElementById('loginRecoveryCode').required = authMode === 'reset-request';
     document.getElementById('forgotPasswordBtn').classList.toggle('hidden', resetting);
     document.getElementById('loginEmail').required = authMode !== 'reset-confirm';
-    document.getElementById('loginPassword').required = authMode !== 'reset-request';
+    document.getElementById('loginPassword').required = true;
     const ac=document.getElementById('ageConfirmWrap'); ac.classList.toggle('hidden', !registering); ac.classList.toggle('flex', registering);
     if (resetting) {
       showAuthMessage('');
       document.getElementById('authModalTitle').textContent = authMode === 'reset-request' ? '비밀번호 찾기' : '새 비밀번호 설정';
       document.getElementById('authModalDescription').textContent = authMode === 'reset-request'
-        ? '가입한 이메일을 입력하면 재설정 링크를 보내드려요.'
+        ? '가입 때 저장한 복구 코드와 새 비밀번호(10자 이상)를 입력해 주세요. 코드가 없으면 로그인된 기기의 계정 메뉴에서 재발급할 수 있어요.'
         : '새 비밀번호(10자 이상)를 입력해 주세요. 설정하면 모든 기기에서 로그아웃돼요.';
       document.getElementById('nicknameInputWrap').classList.add('hidden');
       document.getElementById('signupProfileFields').classList.add('hidden');
       const tc2=document.getElementById('termsConsentWrap'); tc2.classList.add('hidden'); tc2.classList.remove('flex');
-      document.getElementById('authSubmitBtn').textContent = authMode === 'reset-request' ? '재설정 링크 받기' : '비밀번호 바꾸기';
+      document.getElementById('authSubmitBtn').textContent = '비밀번호 바꾸기';
       document.getElementById('registerBtn').textContent = '로그인으로 돌아가기';
       document.getElementById('loginPassword').autocomplete = 'new-password';
       return;
@@ -521,7 +523,7 @@
     showAuthMessage('');
     document.getElementById('authModalTitle').textContent = registering ? '새 계정 만들기' : '로그인';
     document.getElementById('authModalDescription').textContent = registering
-      ? '이메일, 10자 이상의 비밀번호, 닉네임(2자 이상)을 입력하면 바로 가입할 수 있어요.'
+      ? '이메일, 10자 이상의 비밀번호, 닉네임(2자 이상)을 입력하면 바로 가입할 수 있어요. 가입하면 비밀번호 복구 코드를 한 번 보여드려요.'
       : '가입한 이메일과 비밀번호를 입력해 주세요.';
     document.getElementById('nicknameInputWrap').classList.toggle('hidden', !registering);
     document.getElementById('loginNickname').classList.toggle('hidden', !registering);
@@ -549,6 +551,25 @@
     el.classList.toggle('text-forest', !isError);
   }
 
+  let recoveryPanelNext = null;
+  function showRecoveryCode(code, title, next) {
+    recoveryPanelNext = next || null;
+    document.getElementById('authModalTitle').textContent = title;
+    document.getElementById('authModalDescription').textContent = '비밀번호를 잊었을 때 쓰는 복구 코드예요.';
+    document.getElementById('recoveryCodeValue').textContent = code;
+    document.getElementById('loginForm').classList.add('hidden');
+    document.getElementById('recoveryCodePanel').classList.remove('hidden');
+    const modal = document.getElementById('loginModal');
+    modal.classList.remove('hidden'); modal.classList.add('flex');
+  }
+  function hideRecoveryCodePanel() {
+    document.getElementById('recoveryCodeValue').textContent = '';
+    document.getElementById('recoveryCodePanel').classList.add('hidden');
+    document.getElementById('loginForm').classList.remove('hidden');
+    const next = recoveryPanelNext; recoveryPanelNext = null;
+    if (next) next();
+  }
+
   async function auth(action) {
     const value = (id) => document.getElementById(id).value.trim();
     const submit = document.getElementById('authSubmitBtn');
@@ -560,20 +581,25 @@
       if (action === 'register' && !document.getElementById('ageConfirm').checked) { showAuthMessage('만 14세 이상인 경우에만 가입할 수 있어요.'); submit.disabled=false; submit.textContent='회원가입 완료'; return; }
       if (action === 'register' && !document.getElementById('termsConsent').checked) { showAuthMessage('이용약관과 개인정보처리방침에 동의해 주세요.'); submit.disabled=false; submit.textContent='회원가입 완료'; return; }
       if (action === 'reset-request' || action === 'reset-confirm') {
-        const endpoint = action === 'reset-request' ? '/api/auth/request-password-reset' : '/api/auth/reset-password';
+        const endpoint = action === 'reset-request' ? '/api/auth/reset-password-with-recovery-code' : '/api/auth/reset-password';
         const payload2 = action === 'reset-request'
-          ? { email: value('loginEmail') }
+          ? { email: value('loginEmail'), recoveryCode: value('loginRecoveryCode'), password: document.getElementById('loginPassword').value }
           : { token: resetToken, password: document.getElementById('loginPassword').value };
         const d2 = await api(endpoint, payload2);
-        if (action === 'reset-request') { showAuthMessage(d2.message || '메일함을 확인해 주세요.', false); }
-        else {
-          resetToken = '';
-          history.replaceState(null, '', location.pathname);
+        resetToken = '';
+        history.replaceState(null, '', location.pathname);
+        document.getElementById('loginForm').reset();
+        if (d2.recoveryCode) {
+          showRecoveryCode(d2.recoveryCode, '새 복구 코드를 저장해 주세요', () => {
+            setAuthMode('login');
+            showAuthMessage('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.', false);
+          });
+        } else {
           setAuthMode('login');
           showAuthMessage('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.', false);
         }
         submit.disabled = false;
-        submit.textContent = authMode === 'reset-request' ? '재설정 링크 받기' : '로그인';
+        submit.textContent = '로그인';
         return;
       }
       const payload = { email: value('loginEmail'), password: document.getElementById('loginPassword').value };
@@ -598,15 +624,24 @@
       document.getElementById('loginForm').reset();
       setAuthMode('login');
       showAuthMessage('');
-      const modal = document.getElementById('loginModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-      showToast(currentUser + '님, 환영해요! 🐾');
+      if (d.recoveryCode) {
+        showRecoveryCode(d.recoveryCode, '복구 코드를 저장해 주세요', () => {
+          const modal = document.getElementById('loginModal');
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          showToast(currentUser + '님, 환영해요! 🐾');
+        });
+      } else {
+        const modal = document.getElementById('loginModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        showToast(currentUser + '님, 환영해요! 🐾');
+      }
     } catch (e) {
       showAuthMessage(e.message || '회원가입 요청을 처리하지 못했습니다.');
     } finally {
       submit.disabled = false;
-      submit.textContent = authMode === 'register' ? '회원가입 완료' : authMode === 'reset-request' ? '재설정 링크 받기' : authMode === 'reset-confirm' ? '비밀번호 바꾸기' : '로그인';
+      submit.textContent = authMode === 'register' ? '회원가입 완료' : (authMode === 'reset-request' || authMode === 'reset-confirm') ? '비밀번호 바꾸기' : '로그인';
     }
   }
 
@@ -795,7 +830,7 @@
 
   document.getElementById('authBtn').addEventListener('click', async () => {
     if (!currentUser) return openLogin();
-    const menu = window.prompt(currentUser + '님 계정 메뉴\n1 로그아웃  2 선택정보 삭제  3 회원 탈퇴', '1');
+    const menu = window.prompt(currentUser + '님 계정 메뉴\n1 로그아웃  2 선택정보 삭제  3 회원 탈퇴  4 복구 코드 재발급', '1');
     if (menu === null) return;
     if (menu.trim() === '2' || menu.trim() === '3') {
       const isDelete = menu.trim() === '3';
@@ -806,6 +841,20 @@
         await api('/api/auth/' + (isDelete ? 'delete-account' : 'delete-optional-info'), { password: pw });
         if (isDelete) { currentUser=''; isAdmin=false; updateAuthUI(); await loadPosts(); showToast('탈퇴가 완료됐어요.'); }
         else showToast('선택정보를 삭제했어요.');
+      } catch (e) { showToast(e.message); }
+      return;
+    }
+    if (menu.trim() === '4') {
+      if (!window.confirm('새 복구 코드를 발급하면 기존 코드는 더 이상 쓸 수 없어요. 계속할까요?')) return;
+      const pw = window.prompt('확인을 위해 비밀번호를 입력해 주세요.');
+      if (!pw) return;
+      try {
+        const d = await api('/api/auth/reissue-recovery-code', { password: pw });
+        showRecoveryCode(d.recoveryCode, '새 복구 코드를 저장해 주세요', () => {
+          const modal = document.getElementById('loginModal');
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        });
       } catch (e) { showToast(e.message); }
       return;
     }
@@ -833,6 +882,12 @@
     setAuthMode(authMode === 'login' ? 'register' : 'login');
   });
   document.getElementById('forgotPasswordBtn').addEventListener('click', () => setAuthMode('reset-request'));
+  document.getElementById('confirmRecoveryCodeBtn').addEventListener('click', hideRecoveryCodePanel);
+  document.getElementById('copyRecoveryCodeBtn').addEventListener('click', async () => {
+    const code = document.getElementById('recoveryCodeValue').textContent;
+    try { await navigator.clipboard.writeText(code); showToast('복구 코드를 복사했어요. 안전한 곳에 붙여넣어 저장해 주세요.'); }
+    catch (e) { showToast('복사가 안 되면 코드를 길게 눌러 직접 복사해 주세요.'); }
+  });
   // 메일 링크(?reset=토큰)로 들어오면 새 비밀번호 화면을 바로 엽니다.
   const resetParam = new URLSearchParams(location.search).get('reset');
   if (resetParam) { resetToken = resetParam; openLogin('reset-confirm'); }

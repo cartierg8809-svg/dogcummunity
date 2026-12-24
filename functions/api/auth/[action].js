@@ -16,6 +16,31 @@ function randomToken() {
   const b = crypto.getRandomValues(new Uint8Array(32));
   return [...b].map(v => v.toString(16).padStart(2, "0")).join("");
 }
+// 복구 코드: 혼동되는 글자(0/O, 1/I/L)를 뺀 31자 알파벳 20자 = 약 99비트.
+// 원문은 발급 응답으로 한 번만 나가고 서버에는 해시만 저장합니다.
+const RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function generateRecoveryCode() {
+  // 31자 알파벳이라 248(=31*8) 이상 바이트는 버려 편향을 없앱니다.
+  let raw = "";
+  while (raw.length < 20) {
+    for (const v of crypto.getRandomValues(new Uint8Array(32))) {
+      if (v < 248 && raw.length < 20) raw += RECOVERY_ALPHABET[v % 31];
+    }
+  }
+  return raw.match(/.{4}/g).join("-");
+}
+function normalizeRecoveryCode(value) {
+  return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+async function recoveryCodeHash(userId, normalized) {
+  return sha256("recovery-code:" + userId + ":" + normalized);
+}
+function timingSafeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 async function rateLimited(env, key, limit, windowSeconds) {
   const keyHash = await sha256(key);
   const now = Math.floor(Date.now() / 1000);
@@ -79,6 +104,7 @@ async function handleAuthRequest({ request, env, params }) {
     for (const img of myImages.results || []) await deleteImageRow(env, img);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM password_resets WHERE user_id=?").bind(me.id),
+      env.DB.prepare("DELETE FROM recovery_codes WHERE user_id=?").bind(me.id),
       env.DB.prepare("DELETE FROM reports WHERE reporter_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
       env.DB.prepare("DELETE FROM reactions WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
       env.DB.prepare("DELETE FROM comments WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
@@ -89,6 +115,44 @@ async function handleAuthRequest({ request, env, params }) {
       env.DB.prepare("DELETE FROM users WHERE id=?").bind(me.id)
     ]);
     return json({ok:true},200,{ "Set-Cookie":sessionCookie("",0) });
+  }
+  if (action === "reissue-recovery-code") {
+    const me = await currentUser(request, env);
+    if (!me) return json({error:"로그인이 필요합니다."},401);
+    let b; try { b = await request.json(); } catch { b = {}; }
+    const row = await env.DB.prepare("SELECT password_hash FROM users WHERE id=?").bind(me.id).first();
+    if (!row || !(await verifyPassword(String(b.password||""), row.password_hash))) return json({error:"비밀번호를 확인해 주세요."},401);
+    const code = generateRecoveryCode();
+    await env.DB.prepare("INSERT INTO recovery_codes(user_id,code_hash,created_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET code_hash=excluded.code_hash,created_at=excluded.created_at")
+      .bind(me.id, await recoveryCodeHash(me.id, normalizeRecoveryCode(code)), Math.floor(Date.now()/1000)).run();
+    return json({ok:true, recoveryCode: code});
+  }
+  if (action === "reset-password-with-recovery-code") {
+    let b; try { b = await request.json(); } catch { return json({error:"올바른 JSON 요청이 아닙니다."},400); }
+    const email = String(b.email || "").trim().toLowerCase();
+    const code = normalizeRecoveryCode(b.recoveryCode);
+    const newPassword = String(b.password || "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || code.length !== 20 || newPassword.length < 10 || newPassword.length > 128)
+      return json({error:"이메일, 복구 코드, 새 비밀번호(10자 이상)를 확인해 주세요."},400);
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const limited = (await rateLimited(env, "recovery-email:" + email, 5, 3600)) ||
+                    (await rateLimited(env, "recovery-ip:" + ip, 10, 3600));
+    if (limited) return json({error:"시도가 너무 많아요. 한 시간 뒤에 다시 시도해 주세요."},429);
+    // 가입 여부와 코드 일치 여부를 구분해 알려주지 않습니다.
+    const genericError = {error:"이메일 또는 복구 코드가 맞지 않아요. 가입 때 저장한 코드를 확인해 주세요."};
+    const user = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
+    if (!user) return json(genericError,401);
+    const stored = await env.DB.prepare("SELECT code_hash FROM recovery_codes WHERE user_id=?").bind(user.id).first();
+    if (!stored || !timingSafeEqual(stored.code_hash, await recoveryCodeHash(user.id, code))) return json(genericError,401);
+    const newCode = generateRecoveryCode();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(await hashPassword(newPassword), user.id),
+      env.DB.prepare("UPDATE recovery_codes SET code_hash=?,created_at=? WHERE user_id=?")
+        .bind(await recoveryCodeHash(user.id, normalizeRecoveryCode(newCode)), Math.floor(Date.now()/1000), user.id),
+      env.DB.prepare("UPDATE password_resets SET used_at=? WHERE user_id=? AND used_at IS NULL").bind(Math.floor(Date.now()/1000), user.id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id)
+    ]);
+    return json({ok:true, recoveryCode: newCode});
   }
   if (action === "request-password-reset" || action === "reset-password") {
     let b; try { b = await request.json(); } catch { return json({error:"올바른 JSON 요청이 아닙니다."},400); }
@@ -140,6 +204,7 @@ async function handleAuthRequest({ request, env, params }) {
   }
 
   let user;
+  let issuedRecoveryCode = null;
   const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
   const token = [...tokenBytes].map(v=>v.toString(16).padStart(2,"0")).join("");
   const sessionHash = await sha256(token);
@@ -174,6 +239,9 @@ async function handleAuthRequest({ request, env, params }) {
       statements.push(env.DB.prepare("INSERT INTO pets(id,user_id,name,species,breed) VALUES(?,?,?,?,?)")
         .bind(id(),user.id,petName,petSpecies,petBreed || null));
     }
+    issuedRecoveryCode = generateRecoveryCode();
+    statements.push(env.DB.prepare("INSERT INTO recovery_codes(user_id,code_hash,created_at) VALUES(?,?,?)")
+      .bind(user.id, await recoveryCodeHash(user.id, normalizeRecoveryCode(issuedRecoveryCode)), Math.floor(Date.now()/1000)));
     statements.push(env.DB.prepare("INSERT INTO sessions(id_hash,user_id,expires_at) VALUES(?,?,?)")
       .bind(sessionHash,user.id,expiresAt));
     try {
@@ -193,7 +261,9 @@ async function handleAuthRequest({ request, env, params }) {
     return json({error:"Not found"},404);
   }
 
-  return json({user:{id:user.id,email:user.email,display_name:user.display_name},isAdmin:isAdminUser(user,env)},200,{ "Set-Cookie":sessionCookie(token) });
+  const responseBody = {user:{id:user.id,email:user.email,display_name:user.display_name},isAdmin:isAdminUser(user,env)};
+  if (issuedRecoveryCode) responseBody.recoveryCode = issuedRecoveryCode;
+  return json(responseBody,200,{ "Set-Cookie":sessionCookie(token) });
 }
 
 export async function onRequest(context) {
