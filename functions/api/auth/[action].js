@@ -212,7 +212,9 @@ async function handleAuthRequest({ request, env, params }) {
 
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   if (action === "login") {
+    // IP를 바꿔가며 대입하는 경우까지 막도록 이메일 단독 상한도 둡니다.
     const limited = (await rateLimited(env, "login-email-ip:" + email + ":" + ip, 10, 3600)) ||
+                    (await rateLimited(env, "login-email:" + email, 20, 3600)) ||
                     (await rateLimited(env, "login-ip:" + ip, 30, 3600));
     if (limited) return json({error:"로그인 시도가 너무 많아요. 한 시간 뒤에 다시 시도해 주세요."},429);
   }
