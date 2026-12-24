@@ -117,6 +117,7 @@ async function handleAction({ request, env }) {
       if (img) await deleteImageRow(env, img);
     }
     await env.DB.batch([
+      env.DB.prepare("DELETE FROM reports WHERE comment_id IN (SELECT id FROM comments WHERE post_id=?)").bind(id),
       env.DB.prepare("DELETE FROM reports WHERE post_id=?").bind(id),
       env.DB.prepare("DELETE FROM reactions WHERE post_id=?").bind(id),
       env.DB.prepare("DELETE FROM comments WHERE post_id=?").bind(id),
