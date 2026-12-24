@@ -126,7 +126,7 @@
       content:
         '구르미의 하루는 반려동물과 함께하는 일상과 정보를 자유롭게 나누는 무료 커뮤니티예요.\n\n' +
         '• 글쓰기: 오른쪽 위 \'로그인\' 후 \'글쓰기\' 버튼을 누르면 나만의 이야기를 남길 수 있어요.\n' +
-        '• 주제: 건강·영양 / 훈련·산책 / 일상·놀이 / 입양·생활팁 중 알맞은 주제를 골라주세요.\n' +
+        '• 주제: 질문·고민 / 건강·영양 / 훈련·산책 / 일상·놀이 / 입양·생활팁 중 알맞은 주제를 골라주세요.\n' +
         '• 검색·저장: 궁금한 키워드로 검색하고, 마음에 드는 글은 🔖 버튼으로 저장해 두세요.\n' +
         '• 앱 설치: 상단의 \'📲 앱 설치\' 버튼을 누르면 스마트폰 홈 화면에 앱처럼 설치할 수 있어요.\n\n' +
         '이 화면의 글들은 서비스 안내용 예시 글이에요. 첫 번째 실제 이야기의 주인공이 되어 주세요! 🐾'
@@ -395,7 +395,7 @@
   }
 
   function openWriteModal() {
-    if (!currentUser) return openLogin();
+    if (!currentUser) { showToast('글을 쓰려면 먼저 로그인해 주세요.'); return openLogin(); }
     if (!editingPostId) { document.getElementById('writeForm').reset(); resetPhotoState(); }
     updateHealthWarning();
     const modal = document.getElementById('writeModal');
@@ -506,7 +506,9 @@
     document.getElementById('loginPassword').closest('.relative').classList.remove('hidden');
     document.getElementById('recoveryCodeInputWrap').classList.toggle('hidden', authMode !== 'reset-request');
     document.getElementById('loginRecoveryCode').required = authMode === 'reset-request';
-    document.getElementById('forgotPasswordBtn').classList.toggle('hidden', resetting);
+    document.getElementById('forgotPasswordBtn').classList.toggle('hidden', resetting || registering);
+    document.getElementById('passwordHint').classList.toggle('hidden', authMode === 'login');
+    document.getElementById('loginPassword').placeholder = authMode === 'login' ? '비밀번호' : '비밀번호 (10자 이상)';
     document.getElementById('loginEmail').required = authMode !== 'reset-confirm';
     document.getElementById('loginPassword').required = true;
     const ac=document.getElementById('ageConfirmWrap'); ac.classList.toggle('hidden', !registering); ac.classList.toggle('flex', registering);
@@ -804,12 +806,12 @@
   const QUESTIONS=['오늘 산책에서 가장 기억에 남는 순간은?','우리 아이가 제일 좋아하는 간식은 무엇인가요?','처음 키울 때 가장 어려웠던 점은?','요즘 우리 아이의 귀여운 습관은?','산책 코스를 고를 때 무엇을 먼저 보세요?','털 관리, 다들 어떻게 하고 계세요?','우리 아이와 처음 만난 날을 기억하세요?'];
   const todayQ=QUESTIONS[Math.floor(Date.now()/86400000)%QUESTIONS.length];
   const tqEl=document.getElementById('todayQuestion'); if(tqEl) tqEl.textContent=todayQ;
-  function openWriteWith(category,title){ if(!currentUser) return openLogin(); openWriteModal(); document.getElementById('postCategory').value=category; if(title) document.getElementById('postTitle').value=title; }
+  function openWriteWith(category,title){ if(!currentUser){ showToast('글을 쓰려면 먼저 로그인해 주세요.'); return openLogin(); } openWriteModal(); document.getElementById('postCategory').value=category; if(title) document.getElementById('postTitle').value=title; }
   const hq=document.getElementById('heroQuestionBtn'); if(hq) hq.addEventListener('click',()=>openWriteWith('질문·고민',''));
   const tq=document.getElementById('todayQuestionBtn'); if(tq) tq.addEventListener('click',()=>openWriteWith('일상·놀이',todayQ));
   let reportTargetType = '', reportTargetId = '', reportPostId = '';
   function openReportModal(type,targetId,postId=''){
-    if(!currentUser)return openLogin();
+    if(!currentUser){ showToast('신고하려면 먼저 로그인해 주세요. 권리 침해 신고는 운영 규칙을 확인해 주세요.'); return openLogin(); }
     reportTargetType=type;reportTargetId=targetId;reportPostId=postId||(type==='post'?targetId:currentDetailId);
     document.getElementById('reportForm').reset();
     document.getElementById('reportModalDescription').textContent=type==='comment'?'신고할 댓글과 사유를 확인해 주세요.':'운영 규칙에 어긋나는 게시글을 알려주세요.';
@@ -929,6 +931,15 @@
     const code = document.getElementById('recoveryCodeValue').textContent;
     try { await navigator.clipboard.writeText(code); showToast('복구 코드를 복사했어요. 안전한 곳에 붙여넣어 저장해 주세요.'); }
     catch (e) { showToast('복사가 안 되면 코드를 길게 눌러 직접 복사해 주세요.'); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const closeIfOpen = (id, fn) => { const m=document.getElementById(id); if (m && !m.classList.contains('hidden')) { fn(); return true; } return false; };
+    if (closeIfOpen('reportModal', closeReportModal)) return;
+    if (closeIfOpen('accountModal', closeAccountModal)) return;
+    if (closeIfOpen('writeModal', closeWriteModal)) return;
+    if (closeIfOpen('detailModal', closeDetailModal)) return;
+    closeIfOpen('loginModal', () => { const m=document.getElementById('loginModal'); m.classList.add('hidden'); m.classList.remove('flex'); });
   });
   // 메일 링크(?reset=토큰)로 들어오면 새 비밀번호 화면을 바로 엽니다.
   const resetParam = new URLSearchParams(location.search).get('reset');
