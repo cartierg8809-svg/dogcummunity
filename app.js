@@ -457,7 +457,7 @@
       if (currentDetailId !== id) return;
       document.getElementById('detailCommentCount').textContent = comments.length;
       commentsList.innerHTML = comments.length
-        ? comments.map((c) => `<li class="rounded-2xl bg-cream px-4 py-2.5 text-xs sm:text-sm"><span class="font-bold text-ink">${escapeHtml(c.display_name)}</span> <span class="ml-1.5 text-ink/90">${escapeHtml(c.body)}</span>${c.is_mine ? ` <button type="button" data-delete-comment="${escapeHtml(c.id)}" class="ml-2 min-h-[44px] px-2 text-xs font-semibold text-rose-600">삭제</button>` : ''}</li>`).join('')
+        ? comments.map((c) => `<li class="rounded-2xl bg-cream px-4 py-2.5 text-xs sm:text-sm"><div><span class="font-bold text-ink">${escapeHtml(c.display_name)}</span> <span class="ml-1.5 text-ink/90">${escapeHtml(c.body)}</span></div><div class="mt-1 flex gap-3">${c.can_delete || c.is_mine ? `<button type="button" data-delete-comment="${escapeHtml(c.id)}" class="min-h-[36px] px-1 text-xs font-semibold text-rose-600">삭제</button>` : ''}${c.can_report ? `<button type="button" data-report-comment="${escapeHtml(c.id)}" class="min-h-[36px] px-1 text-xs font-semibold text-muted">신고</button>` : ''}</div></li>`).join('')
         : '<li class="text-xs text-muted">아직 댓글이 없어요. 첫 댓글을 남겨보세요!</li>';
     }
 
@@ -807,13 +807,31 @@
   function openWriteWith(category,title){ if(!currentUser) return openLogin(); openWriteModal(); document.getElementById('postCategory').value=category; if(title) document.getElementById('postTitle').value=title; }
   const hq=document.getElementById('heroQuestionBtn'); if(hq) hq.addEventListener('click',()=>openWriteWith('질문·고민',''));
   const tq=document.getElementById('todayQuestionBtn'); if(tq) tq.addEventListener('click',()=>openWriteWith('일상·놀이',todayQ));
-  document.getElementById('detailReportBtn').addEventListener('click', async () => {
-    const id=currentDetailId; if(!id) return;
-    if(!currentUser) return openLogin();
-    const reason=window.prompt('신고 사유를 골라 번호를 입력해 주세요.\n1 광고·홍보  2 비방·혐오  3 개인정보 노출  4 의료 단정·위험 정보  5 기타','5');
-    if(reason===null) return;
-    const map={'1':'광고·홍보','2':'비방·혐오','3':'개인정보 노출','4':'의료 단정·위험 정보','5':'기타'};
-    try{ const d=await api('/api/posts/'+id+'/report',{reason:map[reason.trim()]||'기타'}); showToast(d.already?'이미 신고한 글이에요.':'신고가 접수됐어요. 확인 후 조치할게요.'); }catch(e){ showToast(e.message); }
+  let reportTargetType = '', reportTargetId = '', reportPostId = '';
+  function openReportModal(type,targetId,postId=''){
+    if(!currentUser)return openLogin();
+    reportTargetType=type;reportTargetId=targetId;reportPostId=postId||(type==='post'?targetId:currentDetailId);
+    document.getElementById('reportForm').reset();
+    document.getElementById('reportModalDescription').textContent=type==='comment'?'신고할 댓글과 사유를 확인해 주세요.':'운영 규칙에 어긋나는 게시글을 알려주세요.';
+    const modal=document.getElementById('reportModal');modal.classList.remove('hidden');modal.classList.add('flex');
+  }
+  function closeReportModal(){
+    const modal=document.getElementById('reportModal');modal.classList.add('hidden');modal.classList.remove('flex');
+    reportTargetType='';reportTargetId='';reportPostId='';
+  }
+  document.getElementById('detailReportBtn').addEventListener('click',()=>{if(currentDetailId)openReportModal('post',currentDetailId);});
+  document.getElementById('closeReportModal').addEventListener('click',closeReportModal);
+  document.getElementById('cancelReportBtn').addEventListener('click',closeReportModal);
+  document.getElementById('reportModal').addEventListener('click',e=>{if(e.target.id==='reportModal')closeReportModal();});
+  document.getElementById('reportForm').addEventListener('submit',async e=>{
+    e.preventDefault();if(!reportTargetType||!reportTargetId)return;
+    const payload={reason:document.getElementById('reportReason').value,detail:document.getElementById('reportDetail').value.trim()};
+    const submit=e.currentTarget.querySelector('button[type="submit"]');submit.disabled=true;
+    try{
+      const endpoint=reportTargetType==='comment'?'/api/posts/'+reportPostId+'/comments':'/api/posts/'+reportTargetId+'/report';
+      const body=reportTargetType==='comment'?{...payload,action:'report',commentId:reportTargetId}:payload;
+      const d=await api(endpoint,body);closeReportModal();showToast(d.already?'이미 신고한 내용이에요.':'신고가 접수됐어요. 확인 후 조치할게요.');
+    }catch(err){showToast(err.message);}finally{submit.disabled=false;}
   });
   document.getElementById('closeWriteModal').addEventListener('click', closeWriteModal);
   document.getElementById('cancelWriteBtn').addEventListener('click', closeWriteModal);
@@ -832,44 +850,64 @@
     }
   });
 
-  document.getElementById('authBtn').addEventListener('click', async () => {
-    if (!currentUser) return openLogin();
-    const menu = window.prompt(currentUser + '님 계정 메뉴\n1 로그아웃  2 선택정보 삭제  3 회원 탈퇴  4 복구 코드 재발급', '1');
-    if (menu === null) return;
-    if (menu.trim() === '2' || menu.trim() === '3') {
-      const isDelete = menu.trim() === '3';
-      if (!window.confirm(isDelete ? '탈퇴하면 내 글·댓글·계정 정보가 모두 삭제되며 되돌릴 수 없어요. 계속할까요?' : '연령대·성별·직업·지역·반려동물 정보를 삭제할까요? 글과 계정은 유지돼요.')) return;
-      const pw = window.prompt('확인을 위해 비밀번호를 입력해 주세요.');
-      if (!pw) return;
-      try {
-        await api('/api/auth/' + (isDelete ? 'delete-account' : 'delete-optional-info'), { password: pw });
-        if (isDelete) { currentUser=''; isAdmin=false; updateAuthUI(); await loadPosts(); showToast('탈퇴가 완료됐어요.'); }
-        else showToast('선택정보를 삭제했어요.');
-      } catch (e) { showToast(e.message); }
-      return;
+  let pendingAccountAction='';
+  function openAccountModal(){
+    document.getElementById('accountModalUser').textContent=currentUser+'님, 계정 설정을 선택해 주세요.';
+    document.getElementById('accountMenuActions').classList.remove('hidden');document.getElementById('accountActionForm').classList.add('hidden');
+    document.getElementById('accountPassword').value='';document.getElementById('accountDeleteConfirm').checked=false;pendingAccountAction='';
+    const modal=document.getElementById('accountModal');modal.classList.remove('hidden');modal.classList.add('flex');
+  }
+  function closeAccountModal(){
+    const modal=document.getElementById('accountModal');modal.classList.add('hidden');modal.classList.remove('flex');
+    const pw=document.getElementById('accountPassword');pw.value='';pw.type='password';document.getElementById('toggleAccountPassword').textContent='보기';pendingAccountAction='';
+  }
+  document.getElementById('authBtn').addEventListener('click',()=>{if(!currentUser)return openLogin();openAccountModal();});
+  document.getElementById('closeAccountModal').addEventListener('click',closeAccountModal);
+  document.getElementById('accountModal').addEventListener('click',e=>{if(e.target.id==='accountModal')closeAccountModal();});
+  document.querySelectorAll('[data-account-action]').forEach(button=>button.addEventListener('click',async()=>{
+    const action=button.dataset.accountAction;
+    if(action==='logout'){
+      button.disabled=true;try{await api('/api/auth/logout',{});currentUser='';isAdmin=false;updateAuthUI();closeAccountModal();showToast('로그아웃 되었어요.');}
+      catch(err){showToast(err.message);}finally{button.disabled=false;}return;
     }
-    if (menu.trim() === '4') {
-      if (!window.confirm('새 복구 코드를 발급하면 기존 코드는 더 이상 쓸 수 없어요. 계속할까요?')) return;
-      const pw = window.prompt('확인을 위해 비밀번호를 입력해 주세요.');
-      if (!pw) return;
-      try {
-        const d = await api('/api/auth/reissue-recovery-code', { password: pw });
-        showRecoveryCode(d.recoveryCode, '새 복구 코드를 저장해 주세요', () => {
-          const modal = document.getElementById('loginModal');
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-        });
-      } catch (e) { showToast(e.message); }
-      return;
+    pendingAccountAction=action;document.getElementById('accountMenuActions').classList.add('hidden');document.getElementById('accountActionForm').classList.remove('hidden');
+    document.getElementById('accountPassword').value='';document.getElementById('accountDeleteConfirm').checked=false;
+    document.getElementById('accountDeleteConfirmWrap').classList.toggle('hidden',action!=='delete-account');
+    const desc={
+      'delete-optional-info':'현재 비밀번호를 입력하면 연령대·성별·직업·지역 및 선택 동의로 저장된 보호자·반려동물 정보를 삭제합니다. 계정과 게시글은 유지됩니다.',
+      'delete-account':'회원 탈퇴를 진행합니다. 계정과 게시글·댓글·사진 등 연결된 정보가 삭제되며 되돌릴 수 없습니다.',
+      'reissue-recovery-code':'현재 비밀번호를 확인한 뒤 새 복구 코드를 발급합니다. 기존 복구 코드는 즉시 사용할 수 없게 됩니다.'
+    };
+    document.getElementById('accountActionDescription').textContent=desc[action]||'현재 비밀번호를 입력해 주세요.';
+    document.getElementById('accountActionMessage').classList.add('hidden');
+    document.getElementById('accountActionSubmit').textContent=action==='delete-account'?'회원 탈퇴 진행':action==='reissue-recovery-code'?'복구 코드 재발급':'선택정보 삭제';
+    document.getElementById('accountPassword').focus();
+  }));
+  document.getElementById('accountActionCancel').addEventListener('click',()=>{
+    document.getElementById('accountActionForm').classList.add('hidden');document.getElementById('accountMenuActions').classList.remove('hidden');
+    document.getElementById('accountPassword').value='';pendingAccountAction='';
+  });
+  document.getElementById('toggleAccountPassword').addEventListener('click',()=>{
+    const input=document.getElementById('accountPassword');input.type=input.type==='password'?'text':'password';
+    document.getElementById('toggleAccountPassword').textContent=input.type==='password'?'보기':'숨기기';
+  });
+  document.getElementById('accountActionForm').addEventListener('submit',async e=>{
+    e.preventDefault();if(!pendingAccountAction)return;
+    if(pendingAccountAction==='delete-account'&&!document.getElementById('accountDeleteConfirm').checked){
+      const msg=document.getElementById('accountActionMessage');msg.textContent='탈퇴에 따른 데이터 삭제 내용을 확인해 주세요.';msg.classList.remove('hidden');return;
     }
-    if (menu.trim() !== '1') return;
-    try {
-      await api('/api/auth/logout', {});
-      currentUser = '';
-      isAdmin = false;
-      updateAuthUI();
-      showToast('로그아웃 되었어요.');
-    } catch (e) { showToast(e.message); }
+    const submit=document.getElementById('accountActionSubmit');submit.disabled=true;
+    try{
+      if(pendingAccountAction==='reissue-recovery-code'){
+        const d=await api('/api/auth/reissue-recovery-code',{password:document.getElementById('accountPassword').value});closeAccountModal();
+        showRecoveryCode(d.recoveryCode,'새 복구 코드를 저장해 주세요',()=>{const modal=document.getElementById('loginModal');modal.classList.add('hidden');modal.classList.remove('flex');});
+      }else{
+        const deleting=pendingAccountAction==='delete-account';
+        await api('/api/auth/'+(deleting?'delete-account':'delete-optional-info'),{password:document.getElementById('accountPassword').value});closeAccountModal();
+        if(deleting){currentUser='';isAdmin=false;updateAuthUI();await loadPosts();showToast('탈퇴가 완료됐어요.');}else showToast('선택정보를 삭제했어요.');
+      }
+    }catch(err){const msg=document.getElementById('accountActionMessage');msg.textContent=err.message||'요청을 처리하지 못했습니다.';msg.classList.remove('hidden');}
+    finally{submit.disabled=false;}
   });
   document.getElementById('closeLoginModal').addEventListener('click', () => {
     const modal = document.getElementById('loginModal');
@@ -1012,15 +1050,15 @@
   });
 
   document.getElementById('detailCommentsList').addEventListener('click', async (e) => {
-    const btn = e.target.closest('button[data-delete-comment]');
-    if (!btn || !currentDetailId) return;
-    if (!confirm('이 댓글을 삭제할까요?')) return;
-    try {
-      await api('/api/posts/' + currentDetailId + '/comments', { id: btn.dataset.deleteComment }, 'DELETE');
-      await loadPosts();
-      await openDetailModal(currentDetailId);
-      showToast('댓글을 삭제했어요.');
-    } catch (err) { showToast(err.message); }
+    const reportBtn=e.target.closest('button[data-report-comment]');
+    if(reportBtn&&currentDetailId){openReportModal('comment',reportBtn.dataset.reportComment,currentDetailId);return;}
+    const btn=e.target.closest('button[data-delete-comment]');
+    if(!btn||!currentDetailId)return;
+    if(!confirm('이 댓글을 삭제할까요?'))return;
+    try{
+      await api('/api/posts/'+currentDetailId+'/comments',{id:btn.dataset.deleteComment},'DELETE');
+      await loadPosts();await openDetailModal(currentDetailId);showToast('댓글을 삭제했어요.');
+    }catch(err){showToast(err.message);}
   });
 
   document.getElementById('postPhoto').addEventListener('change', (e) => {
