@@ -5,9 +5,10 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
 });
 
-// 클라이언트에서 최대 1600px로 줄인 뒤 올리므로 2MB면 충분합니다.
-// (R2 전환 후에도 같은 제한을 유지해 악성·대용량 업로드를 막습니다.)
-const MAX_BYTES = 2 * 1024 * 1024;
+// D1 단일 행 한도 2,000,000바이트보다 낮게 잡아 저장 실패를 막습니다.
+// R2 전환 후에도 같은 제한을 유지해 악성·대용량 업로드를 막습니다.
+const MAX_BYTES = 1900000;
+const MAX_D1_TOTAL_BYTES = 400 * 1024 * 1024;
 const MAX_PER_DAY = 20;
 const MAX_PIXELS = 40 * 1000 * 1000;
 
@@ -72,13 +73,13 @@ export async function onRequest({ request, env }) {
   await ensureSchema(env);
 
   const declared = Number(request.headers.get("Content-Length") || 0);
-  if (declared > MAX_BYTES + 65536) return json({ error: "사진은 2MB 이하만 올릴 수 있어요." }, 413);
+  if (declared > MAX_BYTES + 65536) return json({ error: "사진은 1.9MB 이하만 올릴 수 있어요." }, 413);
 
   let form;
   try { form = await request.formData(); } catch { return json({ error: "사진 파일을 확인해 주세요." }, 400); }
   const file = form.get("file");
   if (!file || typeof file.arrayBuffer !== "function") return json({ error: "사진 파일을 선택해 주세요." }, 400);
-  if (file.size === 0 || file.size > MAX_BYTES) return json({ error: "사진은 2MB 이하만 올릴 수 있어요." }, 413);
+  if (file.size === 0 || file.size > MAX_BYTES) return json({ error: "사진은 1.9MB 이하만 올릴 수 있어요." }, 413);
 
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
@@ -100,6 +101,11 @@ export async function onRequest({ request, env }) {
   ).bind(user.id).all();
   for (const o of orphans.results || []) await deleteImageRow(env, o);
 
+  if (!env.PHOTOS) {
+    const total = await env.DB.prepare("SELECT COALESCE(SUM(size),0) AS n FROM post_images WHERE storage='d1'").first();
+    if ((total?.n || 0) + bytes.length > MAX_D1_TOTAL_BYTES)
+      return json({ error: "사진 저장 공간이 가득 찼어요. 운영자에게 문의해 주세요." }, 507);
+  }
   const id = crypto.randomUUID();
   if (env.PHOTOS) {
     // R2 바인딩이 연결되면 자동으로 R2에 저장합니다.

@@ -1,4 +1,4 @@
-import { hashPassword, verifyPassword, sha256, sessionCookie, currentUser, isAdminUser, isCrossOrigin, SESSION_SECONDS } from "../../_lib/auth.js";
+import { hashPassword, verifyPassword, sha256, sessionCookie, currentUser, isAdminUser, adminEmails, isCrossOrigin, SESSION_SECONDS } from "../../_lib/auth.js";
 import { ensureSchema, deleteImageRow } from "../../_lib/schema.js";
 
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), { status, headers: { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store", ...headers } });
@@ -210,8 +210,18 @@ async function handleAuthRequest({ request, env, params }) {
   const sessionHash = await sha256(token);
   const expiresAt = Math.floor(Date.now()/1000) + SESSION_SECONDS;
 
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  if (action === "login") {
+    const limited = (await rateLimited(env, "login-email-ip:" + email + ":" + ip, 10, 3600)) ||
+                    (await rateLimited(env, "login-ip:" + ip, 30, 3600));
+    if (limited) return json({error:"로그인 시도가 너무 많아요. 한 시간 뒤에 다시 시도해 주세요."},429);
+  }
   if (action === "register") {
+    if (await rateLimited(env, "register-ip:" + ip, 10, 3600))
+      return json({error:"가입 시도가 너무 많아요. 한 시간 뒤에 다시 시도해 주세요."},429);
     if (body.ageConfirmed !== true) return json({error:"만 14세 이상인 경우에만 가입할 수 있어요."},400);
+    // 관리자 이메일은 이메일 인증이 없어 선점 가입을 막습니다(기존 계정은 아래 중복 검사와 동일 응답).
+    if (adminEmails(env).has(email)) return json({error:"이미 가입된 이메일입니다."},409);
     const displayName = String(body.displayName || "").trim().slice(0,40);
     if (displayName.length < 2) return json({error:"닉네임은 2자 이상 입력해 주세요."},400);
     const existing = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();

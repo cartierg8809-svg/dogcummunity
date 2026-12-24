@@ -175,7 +175,11 @@
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
     canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+    let blob = null;
+    for (const quality of [0.85, 0.7, 0.55, 0.4]) {
+      blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', quality));
+      if (blob && blob.size <= 1900000) break;
+    }
     if (!blob) throw new Error('사진을 처리하지 못했어요. 다른 사진으로 시도해 주세요.');
     return blob;
   }
@@ -183,10 +187,10 @@
     let blob;
     try { blob = await compressPhoto(file); }
     catch (e) {
-      if (file.size > 2 * 1024 * 1024) throw new Error('사진이 너무 커요. 2MB 이하 사진으로 올려 주세요.');
+      if (file.size > 1900000) throw new Error('사진이 너무 커요. 1.9MB 이하 사진으로 올려 주세요.');
       blob = file;
     }
-    if (blob.size > 2 * 1024 * 1024) throw new Error('사진이 너무 커요. 조금 작은 사진으로 올려 주세요.');
+    if (blob.size > 1900000) throw new Error('사진이 너무 커요. 조금 작은 사진으로 올려 주세요.');
     const form = new FormData();
     form.append('file', blob, 'photo.jpg');
     const r = await fetch('/api/images', { method: 'POST', credentials: 'same-origin', body: form });
@@ -453,7 +457,7 @@
       if (currentDetailId !== id) return;
       document.getElementById('detailCommentCount').textContent = comments.length;
       commentsList.innerHTML = comments.length
-        ? comments.map((c) => `<li class="rounded-2xl bg-cream px-4 py-2.5 text-xs sm:text-sm"><span class="font-bold text-ink">${escapeHtml(c.display_name)}</span> <span class="ml-1.5 text-ink/90">${escapeHtml(c.body)}</span></li>`).join('')
+        ? comments.map((c) => `<li class="rounded-2xl bg-cream px-4 py-2.5 text-xs sm:text-sm"><span class="font-bold text-ink">${escapeHtml(c.display_name)}</span> <span class="ml-1.5 text-ink/90">${escapeHtml(c.body)}</span>${c.is_mine ? ` <button type="button" data-delete-comment="${escapeHtml(c.id)}" class="ml-2 min-h-[44px] px-2 text-xs font-semibold text-rose-600">삭제</button>` : ''}</li>`).join('')
         : '<li class="text-xs text-muted">아직 댓글이 없어요. 첫 댓글을 남겨보세요!</li>';
     }
 
@@ -1004,6 +1008,18 @@
       await loadPosts();
       await openDetailModal(id);
       showToast('댓글을 남겼어요 💬');
+    } catch (err) { showToast(err.message); }
+  });
+
+  document.getElementById('detailCommentsList').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-delete-comment]');
+    if (!btn || !currentDetailId) return;
+    if (!confirm('이 댓글을 삭제할까요?')) return;
+    try {
+      await api('/api/posts/' + currentDetailId + '/comments', { id: btn.dataset.deleteComment }, 'DELETE');
+      await loadPosts();
+      await openDetailModal(currentDetailId);
+      showToast('댓글을 삭제했어요.');
     } catch (err) { showToast(err.message); }
   });
 
