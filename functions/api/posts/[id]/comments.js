@@ -1,4 +1,4 @@
-import { currentUser, isCrossOrigin, isAdminUser } from "../../../_lib/auth.js";
+import { currentUser, isCrossOrigin, isAdminUser, sha256 } from "../../../_lib/auth.js";
 import { ensureSchema, consumeContentRateLimit } from "../../../_lib/schema.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 export async function onRequest({request,env,params}){
@@ -32,6 +32,11 @@ export async function onRequest({request,env,params}){
   const post=await env.DB.prepare("SELECT id FROM posts WHERE id=?").bind(postId).first();if(!post)return json({error:"게시글을 찾을 수 없습니다."},404);
   const rate=await consumeContentRateLimit(env,user.id,"comment_create",8,300);
   if(!rate.allowed)return json({error:"댓글 작성이 너무 잦아요. 잠시 후 다시 시도해 주세요.",retryAfterSeconds:rate.retryAfterSeconds},429);
+  const ip=request.headers.get("CF-Connecting-IP");
+  if(ip){
+   const ipRate=await consumeContentRateLimit(env,"ip:"+await sha256("content-ip:"+ip),"comment_create_ip",40,300);
+   if(!ipRate.allowed)return json({error:"이 네트워크에서 댓글 작성 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.",retryAfterSeconds:ipRate.retryAfterSeconds},429);
+  }
   const commentId=crypto.randomUUID();await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body) VALUES(?,?,?,?)").bind(commentId,postId,user.id,body).run();
   return json({ok:true,id:commentId},201);
  }
