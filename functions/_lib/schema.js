@@ -2,6 +2,21 @@
 // 핵심 흐름이 깨지지 않도록, 필요한 테이블·컬럼을 없을 때만 만듭니다.
 let ready = null;
 
+async function ensureColumn(db, table, column, type) {
+  const readColumns = async () => {
+    const result = await db.prepare(`PRAGMA table_info(${table})`).all();
+    return (result.results || []).map((item) => item.name);
+  };
+  if ((await readColumns()).includes(column)) return;
+  try {
+    await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).run();
+  } catch (error) {
+    // 여러 Worker 인스턴스가 동시에 첫 요청을 받아도 다른 인스턴스가
+    // 먼저 컬럼을 만든 경우에만 안전하게 통과시킵니다.
+    if (!(await readColumns()).includes(column)) throw error;
+  }
+}
+
 export function ensureSchema(env) {
   if (!ready) {
     ready = (async () => {
@@ -42,26 +57,13 @@ export function ensureSchema(env) {
           window_start INTEGER NOT NULL,
           count INTEGER NOT NULL DEFAULT 0,
           PRIMARY KEY(user_id, action)
-        )`),
-
+        )`)
       ]);
-      const reportCols = await env.DB.prepare("PRAGMA table_info(reports)").all();
-      const reportNames = (reportCols.results || []).map((c) => c.name);
-      if (!reportNames.includes("comment_id")) {
-        await env.DB.prepare("ALTER TABLE reports ADD COLUMN comment_id TEXT").run();
-      }
+      await ensureColumn(env.DB, "reports", "comment_id", "TEXT");
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_reports_comment ON reports(comment_id)").run();
-      const cols = await env.DB.prepare("PRAGMA table_info(posts)").all();
-      const names = (cols.results || []).map((c) => c.name);
-      if (!names.includes("image_id")) {
-        await env.DB.prepare("ALTER TABLE posts ADD COLUMN image_id TEXT").run();
-      }
+      await ensureColumn(env.DB, "posts", "image_id", "TEXT");
       // 회원가입 화면에서 선택한 반려동물 나이대를 보관합니다.
-      const petCols = await env.DB.prepare("PRAGMA table_info(pets)").all();
-      const petNames = (petCols.results || []).map((c) => c.name);
-      if (!petNames.includes("age_group")) {
-        await env.DB.prepare("ALTER TABLE pets ADD COLUMN age_group TEXT").run();
-      }
+      await ensureColumn(env.DB, "pets", "age_group", "TEXT");
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
