@@ -43,13 +43,7 @@ export function ensureSchema(env) {
           count INTEGER NOT NULL DEFAULT 0,
           PRIMARY KEY(user_id, action)
         )`),
-        env.DB.prepare(`CREATE TABLE IF NOT EXISTS content_rate_limits (
-          user_id TEXT NOT NULL,
-          action TEXT NOT NULL,
-          window_start INTEGER NOT NULL,
-          count INTEGER NOT NULL DEFAULT 0,
-          PRIMARY KEY(user_id, action)
-        )`),
+
       ]);
       const reportCols = await env.DB.prepare("PRAGMA table_info(reports)").all();
       const reportNames = (reportCols.results || []).map((c) => c.name);
