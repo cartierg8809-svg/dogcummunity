@@ -152,6 +152,48 @@
   let savedOnly = false;
   let currentDetailId = null;
   let editingPostId = null;
+  let pendingPhotoFile = null;   // 새로 고른 파일 (등록 시 업로드)
+  let currentPhotoId = null;     // 수정 중인 글의 기존 사진
+  let removeCurrentPhoto = false;
+
+  function setPhotoPreview(src) {
+    const wrap = document.getElementById('photoPreviewWrap');
+    const img = document.getElementById('photoPreview');
+    if (src) { img.src = src; wrap.classList.remove('hidden'); wrap.classList.add('flex'); }
+    else { img.removeAttribute('src'); wrap.classList.add('hidden'); wrap.classList.remove('flex'); }
+  }
+  function resetPhotoState() {
+    pendingPhotoFile = null; currentPhotoId = null; removeCurrentPhoto = false;
+    const input = document.getElementById('postPhoto'); if (input) input.value = '';
+    setPhotoPreview(null);
+  }
+  // 캔버스로 다시 그려 크기 축소 + EXIF(위치 등) 제거
+  async function compressPhoto(file) {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+    if (!blob) throw new Error('사진을 처리하지 못했어요. 다른 사진으로 시도해 주세요.');
+    return blob;
+  }
+  async function uploadPhoto(file) {
+    let blob;
+    try { blob = await compressPhoto(file); }
+    catch (e) {
+      if (file.size > 2 * 1024 * 1024) throw new Error('사진이 너무 커요. 2MB 이하 사진으로 올려 주세요.');
+      blob = file;
+    }
+    if (blob.size > 2 * 1024 * 1024) throw new Error('사진이 너무 커요. 조금 작은 사진으로 올려 주세요.');
+    const form = new FormData();
+    form.append('file', blob, 'photo.jpg');
+    const r = await fetch('/api/images', { method: 'POST', credentials: 'same-origin', body: form });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || '사진 업로드에 실패했어요.');
+    return d.id;
+  }
 
   function buildPosts() {
     const sampleLimit = dbPosts.length >= 10 ? 0 : dbPosts.length >= 3 ? 2 : SAMPLE_POSTS.length;
@@ -175,7 +217,7 @@
         date: formatDate(p.created_at),
         likes: p.reaction_count,
         commentCount: p.comment_count,
-        tags: [],
+        tags: [], image: p.image_id ? '/api/images/' + p.image_id : null, imageId: p.image_id || null,
         isSample: false, isMine: !!p.is_mine
       }));
     } catch (e) {
@@ -350,7 +392,7 @@
 
   function openWriteModal() {
     if (!currentUser) return openLogin();
-    if (!editingPostId) { document.getElementById('writeForm').reset(); }
+    if (!editingPostId) { document.getElementById('writeForm').reset(); resetPhotoState(); }
     updateHealthWarning();
     const modal = document.getElementById('writeModal');
     modal.classList.remove('hidden');
@@ -358,7 +400,7 @@
   }
 
   function closeWriteModal() {
-    editingPostId = null;
+    editingPostId = null; resetPhotoState();
     const modal = document.getElementById('writeModal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
@@ -451,9 +493,31 @@
 
   let authMode = 'login';
 
+  let resetToken = '';
   function setAuthMode(mode) {
-    authMode = mode === 'register' ? 'register' : 'login';
+    authMode = ['register','reset-request','reset-confirm'].includes(mode) ? mode : 'login';
     const registering = authMode === 'register';
+    const resetting = authMode === 'reset-request' || authMode === 'reset-confirm';
+    document.getElementById('loginEmail').closest('.relative').classList.toggle('hidden', authMode === 'reset-confirm');
+    document.getElementById('loginPassword').closest('.relative').classList.toggle('hidden', authMode === 'reset-request');
+    document.getElementById('forgotPasswordBtn').classList.toggle('hidden', resetting);
+    document.getElementById('loginEmail').required = authMode !== 'reset-confirm';
+    document.getElementById('loginPassword').required = authMode !== 'reset-request';
+    const ac=document.getElementById('ageConfirmWrap'); ac.classList.toggle('hidden', !registering); ac.classList.toggle('flex', registering);
+    if (resetting) {
+      showAuthMessage('');
+      document.getElementById('authModalTitle').textContent = authMode === 'reset-request' ? '비밀번호 찾기' : '새 비밀번호 설정';
+      document.getElementById('authModalDescription').textContent = authMode === 'reset-request'
+        ? '가입한 이메일을 입력하면 재설정 링크를 보내드려요.'
+        : '새 비밀번호(10자 이상)를 입력해 주세요. 설정하면 모든 기기에서 로그아웃돼요.';
+      document.getElementById('nicknameInputWrap').classList.add('hidden');
+      document.getElementById('signupProfileFields').classList.add('hidden');
+      const tc2=document.getElementById('termsConsentWrap'); tc2.classList.add('hidden'); tc2.classList.remove('flex');
+      document.getElementById('authSubmitBtn').textContent = authMode === 'reset-request' ? '재설정 링크 받기' : '비밀번호 바꾸기';
+      document.getElementById('registerBtn').textContent = '로그인으로 돌아가기';
+      document.getElementById('loginPassword').autocomplete = 'new-password';
+      return;
+    }
     showAuthMessage('');
     document.getElementById('authModalTitle').textContent = registering ? '새 계정 만들기' : '로그인';
     document.getElementById('authModalDescription').textContent = registering
@@ -474,7 +538,7 @@
     const modal = document.getElementById('loginModal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
-    document.getElementById('loginEmail').focus();
+    (mode === 'reset-confirm' ? document.getElementById('loginPassword') : document.getElementById('loginEmail')).focus();
   }
 
   function showAuthMessage(message, isError = true) {
@@ -493,10 +557,29 @@
     submit.textContent = '처리 중...';
     showAuthMessage('');
     try {
+      if (action === 'register' && !document.getElementById('ageConfirm').checked) { showAuthMessage('만 14세 이상인 경우에만 가입할 수 있어요.'); submit.disabled=false; submit.textContent='회원가입 완료'; return; }
       if (action === 'register' && !document.getElementById('termsConsent').checked) { showAuthMessage('이용약관과 개인정보처리방침에 동의해 주세요.'); submit.disabled=false; submit.textContent='회원가입 완료'; return; }
+      if (action === 'reset-request' || action === 'reset-confirm') {
+        const endpoint = action === 'reset-request' ? '/api/auth/request-password-reset' : '/api/auth/reset-password';
+        const payload2 = action === 'reset-request'
+          ? { email: value('loginEmail') }
+          : { token: resetToken, password: document.getElementById('loginPassword').value };
+        const d2 = await api(endpoint, payload2);
+        if (action === 'reset-request') { showAuthMessage(d2.message || '메일함을 확인해 주세요.', false); }
+        else {
+          resetToken = '';
+          history.replaceState(null, '', location.pathname);
+          setAuthMode('login');
+          showAuthMessage('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.', false);
+        }
+        submit.disabled = false;
+        submit.textContent = authMode === 'reset-request' ? '재설정 링크 받기' : '로그인';
+        return;
+      }
       const payload = { email: value('loginEmail'), password: document.getElementById('loginPassword').value };
       if (action === 'register') {
         payload.displayName = value('loginNickname');
+        payload.ageConfirmed = document.getElementById('ageConfirm').checked;
         payload.demographicsConsent = document.getElementById('profileConsent').checked;
         payload.ageGroup = value('profileAge');
         payload.gender = value('profileGender');
@@ -523,7 +606,7 @@
       showAuthMessage(e.message || '회원가입 요청을 처리하지 못했습니다.');
     } finally {
       submit.disabled = false;
-      submit.textContent = authMode === 'register' ? '회원가입 완료' : '로그인';
+      submit.textContent = authMode === 'register' ? '회원가입 완료' : authMode === 'reset-request' ? '재설정 링크 받기' : authMode === 'reset-confirm' ? '비밀번호 바꾸기' : '로그인';
     }
   }
 
@@ -548,6 +631,9 @@
     document.getElementById('postCategory').value = post.category;
     document.getElementById('postTitle').value = post.title;
     document.getElementById('postContent').value = post.content;
+    resetPhotoState();
+    currentPhotoId = post.imageId || null;
+    if (currentPhotoId) setPhotoPreview('/api/images/' + currentPhotoId);
     updateHealthWarning();
   });
   document.getElementById('detailDeleteBtn').addEventListener('click', async () => {
@@ -746,6 +832,10 @@
   document.getElementById('registerBtn').addEventListener('click', () => {
     setAuthMode(authMode === 'login' ? 'register' : 'login');
   });
+  document.getElementById('forgotPasswordBtn').addEventListener('click', () => setAuthMode('reset-request'));
+  // 메일 링크(?reset=토큰)로 들어오면 새 비밀번호 화면을 바로 엽니다.
+  const resetParam = new URLSearchParams(location.search).get('reset');
+  if (resetParam) { resetToken = resetParam; openLogin('reset-confirm'); }
 
   document.getElementById('searchForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -862,11 +952,26 @@
     } catch (err) { showToast(err.message); }
   });
 
+  document.getElementById('postPhoto').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { showToast('JPG·PNG·WebP 사진만 올릴 수 있어요.'); e.target.value=''; return; }
+    pendingPhotoFile = file; removeCurrentPhoto = false;
+    setPhotoPreview(URL.createObjectURL(file));
+  });
+  document.getElementById('removePhotoBtn').addEventListener('click', () => {
+    pendingPhotoFile = null;
+    if (currentPhotoId) removeCurrentPhoto = true;
+    document.getElementById('postPhoto').value = '';
+    setPhotoPreview(null);
+  });
   document.getElementById('writeForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const value = (id) => document.getElementById(id).value.trim();
     try {
       const payload={ category: value('postCategory'), title: value('postTitle'), body: value('postContent') };
+      if (pendingPhotoFile) payload.imageId = await uploadPhoto(pendingPhotoFile);
+      else if (editingPostId && removeCurrentPhoto) payload.imageId = null;
       if (editingPostId) await api('/api/posts', { id: editingPostId, ...payload }, 'PATCH'); else await api('/api/posts', payload);
       e.target.reset();
       closeWriteModal();

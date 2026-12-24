@@ -1,4 +1,5 @@
 import { hashPassword, verifyPassword, sha256, sessionCookie, currentUser, isAdminUser, isCrossOrigin, SESSION_SECONDS } from "../../_lib/auth.js";
+import { ensureSchema, deleteImageRow } from "../../_lib/schema.js";
 
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), { status, headers: { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store", ...headers } });
 const id = () => crypto.randomUUID();
@@ -10,7 +11,40 @@ const regions = ["서울","부산","대구","인천","광주","대전","울산",
 const species = ["dog","cat","other"];
 const petAgeGroups = ["1세 미만","1~3세","4~7세","8~10세","11세 이상","모름"];
 
+const RESET_SECONDS = 60 * 30;
+function randomToken() {
+  const b = crypto.getRandomValues(new Uint8Array(32));
+  return [...b].map(v => v.toString(16).padStart(2, "0")).join("");
+}
+async function rateLimited(env, key, limit, windowSeconds) {
+  const keyHash = await sha256(key);
+  const now = Math.floor(Date.now() / 1000);
+  const row = await env.DB.prepare("SELECT window_start,count FROM auth_rate_limits WHERE key_hash=?").bind(keyHash).first();
+  if (!row || now - row.window_start >= windowSeconds) {
+    await env.DB.prepare("INSERT INTO auth_rate_limits(key_hash,window_start,count) VALUES(?,?,1) ON CONFLICT(key_hash) DO UPDATE SET window_start=excluded.window_start,count=1").bind(keyHash, now).run();
+    return false;
+  }
+  if (row.count >= limit) return true;
+  await env.DB.prepare("UPDATE auth_rate_limits SET count=count+1 WHERE key_hash=?").bind(keyHash).run();
+  return false;
+}
+async function sendResetMail(env, email, link) {
+  // 메일 발송은 Resend 연동(RESEND_API_KEY + MAIL_FROM)이 설정된 경우에만 동작합니다.
+  if (!env.RESEND_API_KEY || !env.MAIL_FROM) return false;
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: env.MAIL_FROM, to: [email],
+      subject: "[구르미의 하루] 비밀번호 재설정 안내",
+      text: `비밀번호를 다시 설정하려면 아래 링크를 열어 주세요. 링크는 30분 동안 한 번만 쓸 수 있어요.\n\n${link}\n\n요청하지 않으셨다면 이 메일을 무시해 주세요.`
+    })
+  });
+  return r.ok;
+}
+
 async function handleAuthRequest({ request, env, params }) {
+  await ensureSchema(env);
   if (request.method !== "POST" && !(params.action === "me" && request.method === "GET")) return json({error:"Method not allowed"},405);
   if (isCrossOrigin(request)) return json({error:"허용되지 않은 요청 출처입니다."},403);
   const action = params.action;
@@ -41,7 +75,10 @@ async function handleAuthRequest({ request, env, params }) {
       ]);
       return json({ok:true});
     }
+    const myImages = await env.DB.prepare("SELECT id,storage,r2_key FROM post_images WHERE user_id=?").bind(me.id).all();
+    for (const img of myImages.results || []) await deleteImageRow(env, img);
     await env.DB.batch([
+      env.DB.prepare("DELETE FROM password_resets WHERE user_id=?").bind(me.id),
       env.DB.prepare("DELETE FROM reports WHERE reporter_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
       env.DB.prepare("DELETE FROM reactions WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
       env.DB.prepare("DELETE FROM comments WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
@@ -52,6 +89,47 @@ async function handleAuthRequest({ request, env, params }) {
       env.DB.prepare("DELETE FROM users WHERE id=?").bind(me.id)
     ]);
     return json({ok:true},200,{ "Set-Cookie":sessionCookie("",0) });
+  }
+  if (action === "request-password-reset" || action === "reset-password") {
+    let b; try { b = await request.json(); } catch { return json({error:"올바른 JSON 요청이 아닙니다."},400); }
+    if (action === "reset-password") {
+      const token = String(b.token || "");
+      const newPassword = String(b.password || "");
+      if (!/^[0-9a-f]{64}$/.test(token) || newPassword.length < 10 || newPassword.length > 128)
+        return json({error:"링크가 만료됐거나 비밀번호가 올바르지 않아요. 다시 요청해 주세요."},400);
+      const row = await env.DB.prepare("SELECT user_id,expires_at,used_at FROM password_resets WHERE token_hash=?").bind(await sha256(token)).first();
+      if (!row || row.used_at || row.expires_at <= Math.floor(Date.now()/1000))
+        return json({error:"링크가 만료됐거나 이미 사용됐어요. 비밀번호 찾기를 다시 요청해 주세요."},400);
+      await env.DB.batch([
+        env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(await hashPassword(newPassword), row.user_id),
+        env.DB.prepare("UPDATE password_resets SET used_at=? WHERE user_id=? AND used_at IS NULL").bind(Math.floor(Date.now()/1000), row.user_id),
+        env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(row.user_id)
+      ]);
+      return json({ok:true});
+    }
+    const email = String(b.email || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
+      return json({error:"올바른 이메일을 입력해 주세요."},400);
+    if (!env.RESEND_API_KEY || !env.MAIL_FROM)
+      return json({error:"비밀번호 찾기 메일 발송이 아직 준비 중이에요. 운영자에게 문의해 주세요."},503);
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const limited = (await rateLimited(env, "reset-email:" + email, 3, 3600)) ||
+                    (await rateLimited(env, "reset-ip:" + ip, 10, 3600));
+    // 가입 여부를 드러내지 않도록 결과는 항상 같은 문구로 답합니다.
+    const generic = { ok: true, message: "가입된 이메일이면 재설정 링크를 보냈어요. 메일함을 확인해 주세요." };
+    if (limited) return json(generic);
+    const user = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
+    if (user) {
+      const token = randomToken();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE password_resets SET used_at=? WHERE user_id=? AND used_at IS NULL").bind(Math.floor(Date.now()/1000), user.id),
+        env.DB.prepare("INSERT INTO password_resets(token_hash,user_id,expires_at) VALUES(?,?,?)")
+          .bind(await sha256(token), user.id, Math.floor(Date.now()/1000) + RESET_SECONDS)
+      ]);
+      const origin = new URL(request.url).origin;
+      await sendResetMail(env, email, `${origin}/?reset=${token}`).catch(() => false);
+    }
+    return json(generic);
   }
   let body;
   try { body = await request.json(); } catch { return json({error:"올바른 JSON 요청이 아닙니다."},400); }
@@ -68,6 +146,7 @@ async function handleAuthRequest({ request, env, params }) {
   const expiresAt = Math.floor(Date.now()/1000) + SESSION_SECONDS;
 
   if (action === "register") {
+    if (body.ageConfirmed !== true) return json({error:"만 14세 이상인 경우에만 가입할 수 있어요."},400);
     const displayName = String(body.displayName || "").trim().slice(0,40);
     if (displayName.length < 2) return json({error:"닉네임은 2자 이상 입력해 주세요."},400);
     const existing = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();

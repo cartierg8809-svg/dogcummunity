@@ -1,4 +1,5 @@
 import { currentUser, isAdminUser, isCrossOrigin } from "../_lib/auth.js";
+import { ensureSchema, deleteImageRow } from "../_lib/schema.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -6,6 +7,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 });
 
 export async function onRequest({ request, env }) {
+  await ensureSchema(env);
   if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (isCrossOrigin(request)) return json({ error: "허용되지 않은 요청 출처입니다." }, 403);
 
@@ -105,8 +107,12 @@ async function handleAction({ request, env }) {
   if (!id || id.length > 100) return json({ error: "대상 ID가 필요합니다." }, 400);
 
   if (action === "delete_post") {
-    const post = await env.DB.prepare("SELECT id FROM posts WHERE id=?").bind(id).first();
+    const post = await env.DB.prepare("SELECT id,image_id FROM posts WHERE id=?").bind(id).first();
     if (!post) return json({ error: "게시글을 찾을 수 없습니다." }, 404);
+    if (post.image_id) {
+      const img = await env.DB.prepare("SELECT id,storage,r2_key FROM post_images WHERE id=?").bind(post.image_id).first();
+      if (img) await deleteImageRow(env, img);
+    }
     await env.DB.batch([
       env.DB.prepare("DELETE FROM reports WHERE post_id=?").bind(id),
       env.DB.prepare("DELETE FROM reactions WHERE post_id=?").bind(id),
