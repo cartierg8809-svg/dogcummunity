@@ -42,6 +42,12 @@ export function ensureSchema(env) {
       if (!names.includes("image_id")) {
         await env.DB.prepare("ALTER TABLE posts ADD COLUMN image_id TEXT").run();
       }
+      // 회원가입 화면에서 선택한 반려동물 나이대를 보관합니다.
+      const petCols = await env.DB.prepare("PRAGMA table_info(pets)").all();
+      const petNames = (petCols.results || []).map((c) => c.name);
+      if (!petNames.includes("age_group")) {
+        await env.DB.prepare("ALTER TABLE pets ADD COLUMN age_group TEXT").run();
+      }
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
