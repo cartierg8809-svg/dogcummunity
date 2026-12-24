@@ -40,7 +40,10 @@ export async function onRequest({ request, env, params }) {
     body = obj.body;
   } else {
     if (!image.data) return json({ error: "사진을 찾을 수 없어요." }, 404);
-    body = image.data;
+    // D1 BLOB은 환경에 따라 ArrayBuffer·배열로 돌아오므로 바이트로 정규화합니다.
+    body = Array.isArray(image.data) ? new Uint8Array(image.data)
+      : ArrayBuffer.isView(image.data) ? new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength)
+      : new Uint8Array(image.data);
   }
   return new Response(request.method === "HEAD" ? null : body, {
     headers: {
