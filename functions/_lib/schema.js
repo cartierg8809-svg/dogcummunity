@@ -43,8 +43,20 @@ export function ensureSchema(env) {
           count INTEGER NOT NULL DEFAULT 0,
           PRIMARY KEY(user_id, action)
         )`),
-        env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_reports_comment ON reports(comment_id)")
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS content_rate_limits (
+          user_id TEXT NOT NULL,
+          action TEXT NOT NULL,
+          window_start INTEGER NOT NULL,
+          count INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY(user_id, action)
+        )`)
       ]);
+      const reportCols = await env.DB.prepare("PRAGMA table_info(reports)").all();
+      const reportNames = (reportCols.results || []).map((c) => c.name);
+      if (!reportNames.includes("comment_id")) {
+        await env.DB.prepare("ALTER TABLE reports ADD COLUMN comment_id TEXT").run();
+      }
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_reports_comment ON reports(comment_id)").run();
       const cols = await env.DB.prepare("PRAGMA table_info(posts)").all();
       const names = (cols.results || []).map((c) => c.name);
       if (!names.includes("image_id")) {
