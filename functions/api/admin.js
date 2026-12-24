@@ -129,7 +129,10 @@ async function handleAction({ request, env }) {
   if (action === "delete_comment") {
     const comment = await env.DB.prepare("SELECT id FROM comments WHERE id=?").bind(id).first();
     if (!comment) return json({ error: "댓글을 찾을 수 없습니다." }, 404);
-    await env.DB.prepare("DELETE FROM comments WHERE id=?").bind(id).run();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM reports WHERE comment_id=?").bind(id),
+      env.DB.prepare("DELETE FROM comments WHERE id=?").bind(id)
+    ]);
     return json({ ok: true, action });
   }
 
