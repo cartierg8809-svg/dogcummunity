@@ -48,7 +48,10 @@ export async function onRequest({request,env,params}){
   const comment=await env.DB.prepare("SELECT id,user_id FROM comments WHERE id=? AND post_id=?").bind(commentId,postId).first();
   if(!comment)return json({error:"댓글을 찾을 수 없습니다."},404);
   if(comment.user_id!==user.id && !isAdminUser(user,env))return json({error:"내 댓글만 삭제할 수 있어요."},403);
-  await env.DB.prepare("DELETE FROM comments WHERE id=? AND post_id=?").bind(commentId,postId).run();
+  await env.DB.batch([
+   env.DB.prepare("DELETE FROM reports WHERE comment_id=?").bind(commentId),
+   env.DB.prepare("DELETE FROM comments WHERE id=? AND post_id=?").bind(commentId,postId)
+  ]);
   return json({ok:true});
  }
  return json({error:"Method not allowed"},405);
