@@ -618,7 +618,7 @@
         payload.petName = value('petName');
         payload.petSpecies = document.getElementById('petSpecies').value;
         payload.petBreed = value('petBreed');
-        payload.petAgeGroup = value('petAge').value;
+        payload.petAgeGroup = document.getElementById('petAge').value;
       }
       const d = await api('/api/auth/' + action, payload);
       if (!d.user || !d.user.display_name) throw new Error('서버 응답을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
