@@ -1,5 +1,5 @@
 import { currentUser, isCrossOrigin } from "../_lib/auth.js";
-import { ensureSchema, deleteImageRow } from "../_lib/schema.js";
+import { ensureSchema, deleteImageRow, consumeContentRateLimit } from "../_lib/schema.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 const categories=["질문·고민","건강·영양","훈련·산책","일상·놀이","미용·용품","입양·생활팁","기타"];
 export async function onRequest({request,env}) {
@@ -23,6 +23,8 @@ export async function onRequest({request,env}) {
     let b;try{b=await request.json()}catch{return json({error:"잘못된 요청입니다."},400)}
     const title=String(b.title||"").trim(), body=String(b.body||"").trim(), category=String(b.category||"기타");
     if(title.length<2||title.length>100||body.length<2||body.length>5000||!categories.includes(category))return json({error:"제목, 내용 또는 카테고리를 확인해 주세요."},400);
+    const rate = await consumeContentRateLimit(env, user.id, "post_create", 5, 600);
+    if (!rate.allowed) return json({error:"게시글 작성이 너무 잦아요. 잠시 후 다시 시도해 주세요.",retryAfterSeconds:rate.retryAfterSeconds},429);
     const imageId=b.imageId?String(b.imageId):null;
     if(imageId){
       const img=await env.DB.prepare("SELECT id FROM post_images WHERE id=? AND user_id=? AND post_id IS NULL").bind(imageId,user.id).first();
