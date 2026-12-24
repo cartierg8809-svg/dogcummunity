@@ -105,6 +105,7 @@ async function handleAuthRequest({ request, env, params }) {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM password_resets WHERE user_id=?").bind(me.id),
       env.DB.prepare("DELETE FROM recovery_codes WHERE user_id=?").bind(me.id),
+      env.DB.prepare("DELETE FROM reports WHERE comment_id IN (SELECT id FROM comments WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?))").bind(me.id,me.id),
       env.DB.prepare("DELETE FROM reports WHERE reporter_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
       env.DB.prepare("DELETE FROM reactions WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
       env.DB.prepare("DELETE FROM comments WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)").bind(me.id,me.id),
