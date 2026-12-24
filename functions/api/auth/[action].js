@@ -44,14 +44,17 @@ function timingSafeEqual(a, b) {
 async function rateLimited(env, key, limit, windowSeconds) {
   const keyHash = await sha256(key);
   const now = Math.floor(Date.now() / 1000);
-  const row = await env.DB.prepare("SELECT window_start,count FROM auth_rate_limits WHERE key_hash=?").bind(keyHash).first();
-  if (!row || now - row.window_start >= windowSeconds) {
-    await env.DB.prepare("INSERT INTO auth_rate_limits(key_hash,window_start,count) VALUES(?,?,1) ON CONFLICT(key_hash) DO UPDATE SET window_start=excluded.window_start,count=1").bind(keyHash, now).run();
-    return false;
-  }
-  if (row.count >= limit) return true;
-  await env.DB.prepare("UPDATE auth_rate_limits SET count=count+1 WHERE key_hash=?").bind(keyHash).run();
-  return false;
+  const resetBefore = now - windowSeconds;
+  // 한 번의 UPSERT로 시도 횟수를 원자적으로 증가시켜 동시 요청의 제한 우회를 막습니다.
+  const row = await env.DB.prepare(`
+    INSERT INTO auth_rate_limits(key_hash, window_start, count)
+    VALUES(?,?,1)
+    ON CONFLICT(key_hash) DO UPDATE SET
+      window_start = CASE WHEN auth_rate_limits.window_start <= ? THEN excluded.window_start ELSE auth_rate_limits.window_start END,
+      count = CASE WHEN auth_rate_limits.window_start <= ? THEN 1 ELSE auth_rate_limits.count + 1 END
+    RETURNING count
+  `).bind(keyHash, now, resetBefore, resetBefore).first();
+  return Number(row?.count || 0) > limit;
 }
 async function sendResetMail(env, email, link) {
   // 메일 발송은 Resend 연동(RESEND_API_KEY + MAIL_FROM)이 설정된 경우에만 동작합니다.
