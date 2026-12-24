@@ -238,6 +238,7 @@ async function handleAuthRequest({ request, env, params }) {
     const petName = consent ? String(body.petName || "").trim().slice(0,40) : "";
     const petSpecies = consent ? oneOf(body.petSpecies, species) : null;
     const petBreed = consent ? String(body.petBreed || "").trim().slice(0,60) : "";
+    const petAgeGroup = consent ? oneOf(body.petAgeGroup, petAgeGroups) : null;
 
     // 회원·프로필·반려동물·세션을 하나의 D1 batch로 저장해 중간 실패 시
     // 계정만 생성되고 가입은 실패하는 불완전 상태를 방지합니다.
@@ -248,8 +249,8 @@ async function handleAuthRequest({ request, env, params }) {
         .bind(user.id,ageGroup,gender,occupation,region,consent ? 1 : 0)
     ];
     if (petName && petSpecies) {
-      statements.push(env.DB.prepare("INSERT INTO pets(id,user_id,name,species,breed) VALUES(?,?,?,?,?)")
-        .bind(id(),user.id,petName,petSpecies,petBreed || null));
+      statements.push(env.DB.prepare("INSERT INTO pets(id,user_id,name,species,breed,age_group) VALUES(?,?,?,?,?,?)")
+        .bind(id(),user.id,petName,petSpecies,petBreed || null,petAgeGroup));
     }
     issuedRecoveryCode = generateRecoveryCode();
     statements.push(env.DB.prepare("INSERT INTO recovery_codes(user_id,code_hash,created_at) VALUES(?,?,?)")
