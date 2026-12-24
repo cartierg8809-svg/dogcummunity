@@ -439,31 +439,381 @@
     tagsWrap.innerHTML = (post.tags || []).map((t) => `<span class="rounded-full bg-cream px-3 py-1 text-xs font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
 
     document.getElementById('detailLikeBtn').classList.toggle('hidden', isSample);
-    let reportTargetType = '', reportTargetId = '', reportPostId = '';
-  function openReportModal(type,targetId,postId=''){
-    if(!currentUser)return openLogin();
-    reportTargetType=type;reportTargetId=targetId;reportPostId=postId||(type==='post'?targetId:currentDetailId);
-    document.getElementById('reportForm').reset();
-    document.getElementById('reportModalDescription').textContent=type==='comment'?'신고할 댓글과 사유를 확인해 주세요.':'운영 규칙에 어긋나는 게시글을 알려주세요.';
-    const modal=document.getElementById('reportModal');modal.classList.remove('hidden');modal.classList.add('flex');
+    document.getElementById('detailReportBtn').classList.toggle('hidden', isSample || !!post.isMine);
+    ['detailEditBtn','detailDeleteBtn'].forEach((bid)=>{const b=document.getElementById(bid); b.classList.toggle('hidden', !post.isMine); b.classList.toggle('inline-flex', !!post.isMine);});
+    document.getElementById('detailLikeCount').textContent = post.likes;
+    document.getElementById('detailBookmarkText').textContent = post.bookmarked ? '저장됨' : '저장하기';
+
+    const commentsList = document.getElementById('detailCommentsList');
+    const commentForm = document.getElementById('commentForm');
+    commentForm.classList.toggle('hidden', isSample);
+
+    if (isSample) {
+      document.getElementById('detailCommentCount').textContent = '0';
+      commentsList.innerHTML = '<li class="rounded-2xl bg-cream px-4 py-2.5 text-xs leading-relaxed text-muted">이 글은 안내용 예시 글이에요. 실제 이웃의 댓글은 새로 올라온 글에서 만나볼 수 있어요.</li>';
+    } else {
+      let comments = [];
+      try { comments = (await api('/api/posts/' + id + '/comments')).comments || []; } catch (e) { showToast(e.message); }
+      if (currentDetailId !== id) return;
+      document.getElementById('detailCommentCount').textContent = comments.length;
+      commentsList.innerHTML = comments.length
+        ? comments.map((c) => `<li class="rounded-2xl bg-cream px-4 py-2.5 text-xs sm:text-sm"><span class="font-bold text-ink">${escapeHtml(c.display_name)}</span> <span class="ml-1.5 text-ink/90">${escapeHtml(c.body)}</span>${c.is_mine ? ` <button type="button" data-delete-comment="${escapeHtml(c.id)}" class="ml-2 min-h-[44px] px-2 text-xs font-semibold text-rose-600">삭제</button>` : ''}</li>`).join('')
+        : '<li class="text-xs text-muted">아직 댓글이 없어요. 첫 댓글을 남겨보세요!</li>';
+    }
+
+    const modal = document.getElementById('detailModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
   }
-  function closeReportModal(){
-    const modal=document.getElementById('reportModal');modal.classList.add('hidden');modal.classList.remove('flex');
-    reportTargetType='';reportTargetId='';reportPostId='';
+
+  function closeDetailModal() {
+    const modal = document.getElementById('detailModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    currentDetailId = null;
   }
-  document.getElementById('detailReportBtn').addEventListener('click',()=>{if(currentDetailId)openReportModal('post',currentDetailId);});
-  document.getElementById('closeReportModal').addEventListener('click',closeReportModal);
-  document.getElementById('cancelReportBtn').addEventListener('click',closeReportModal);
-  document.getElementById('reportModal').addEventListener('click',e=>{if(e.target.id==='reportModal')closeReportModal();});
-  document.getElementById('reportForm').addEventListener('submit',async e=>{
-    e.preventDefault();if(!reportTargetType||!reportTargetId)return;
-    const payload={reason:document.getElementById('reportReason').value,detail:document.getElementById('reportDetail').value.trim()};
-    const submit=e.currentTarget.querySelector('button[type="submit"]');submit.disabled=true;
-    try{
-      const endpoint=reportTargetType==='comment'?'/api/posts/'+reportPostId+'/comments':'/api/posts/'+reportTargetId+'/report';
-      const body=reportTargetType==='comment'?{...payload,action:'report',commentId:reportTargetId}:payload;
-      const d=await api(endpoint,body);closeReportModal();showToast(d.already?'이미 신고한 내용이에요.':'신고가 접수됐어요. 확인 후 조치할게요.');
-    }catch(err){showToast(err.message);}finally{submit.disabled=false;}
+
+  async function toggleLike(id) {
+    const target = posts.find((p) => p.id === id);
+    if (target && target.isSample) {
+      showToast('안내용 예시 글에는 좋아요를 남길 수 없어요 🙂');
+      return;
+    }
+    if (!currentUser) return openLogin();
+    try {
+      const d = await api('/api/posts/' + id + '/reaction', {});
+      const post = posts.find((p) => p.id === id);
+      if (!post) return;
+      post.likes = d.count;
+      post.liked = d.liked;
+      renderPosts();
+      if (currentDetailId === id) {
+        document.getElementById('detailLikeCount').textContent = d.count;
+        document.getElementById('detailLikeBtn').classList.toggle('font-bold', !!d.liked);
+        document.getElementById('detailLikeBtn').classList.toggle('text-rose-500', !!d.liked);
+      }
+    } catch (e) { showToast(e.message); }
+  }
+
+  let authMode = 'login';
+
+  let resetToken = '';
+  function setAuthMode(mode) {
+    authMode = ['register','reset-request','reset-confirm'].includes(mode) ? mode : 'login';
+    const registering = authMode === 'register';
+    const resetting = authMode === 'reset-request' || authMode === 'reset-confirm';
+    document.getElementById('loginEmail').closest('.relative').classList.toggle('hidden', authMode === 'reset-confirm');
+    document.getElementById('loginPassword').closest('.relative').classList.remove('hidden');
+    document.getElementById('recoveryCodeInputWrap').classList.toggle('hidden', authMode !== 'reset-request');
+    document.getElementById('loginRecoveryCode').required = authMode === 'reset-request';
+    document.getElementById('forgotPasswordBtn').classList.toggle('hidden', resetting);
+    document.getElementById('loginEmail').required = authMode !== 'reset-confirm';
+    document.getElementById('loginPassword').required = true;
+    const ac=document.getElementById('ageConfirmWrap'); ac.classList.toggle('hidden', !registering); ac.classList.toggle('flex', registering);
+    if (resetting) {
+      showAuthMessage('');
+      document.getElementById('authModalTitle').textContent = authMode === 'reset-request' ? '비밀번호 찾기' : '새 비밀번호 설정';
+      document.getElementById('authModalDescription').textContent = authMode === 'reset-request'
+        ? '가입 때 저장한 복구 코드와 새 비밀번호(10자 이상)를 입력해 주세요. 코드가 없으면 로그인된 기기의 계정 메뉴에서 재발급할 수 있어요.'
+        : '새 비밀번호(10자 이상)를 입력해 주세요. 설정하면 모든 기기에서 로그아웃돼요.';
+      document.getElementById('nicknameInputWrap').classList.add('hidden');
+      document.getElementById('signupProfileFields').classList.add('hidden');
+      const tc2=document.getElementById('termsConsentWrap'); tc2.classList.add('hidden'); tc2.classList.remove('flex');
+      document.getElementById('authSubmitBtn').textContent = '비밀번호 바꾸기';
+      document.getElementById('registerBtn').textContent = '로그인으로 돌아가기';
+      document.getElementById('loginPassword').autocomplete = 'new-password';
+      return;
+    }
+    showAuthMessage('');
+    document.getElementById('authModalTitle').textContent = registering ? '새 계정 만들기' : '로그인';
+    document.getElementById('authModalDescription').textContent = registering
+      ? '이메일, 10자 이상의 비밀번호, 닉네임(2자 이상)을 입력하면 바로 가입할 수 있어요. 가입하면 비밀번호 복구 코드를 한 번 보여드려요.'
+      : '가입한 이메일과 비밀번호를 입력해 주세요.';
+    document.getElementById('nicknameInputWrap').classList.toggle('hidden', !registering);
+    document.getElementById('loginNickname').classList.toggle('hidden', !registering);
+    document.getElementById('loginNickname').required = registering;
+    document.getElementById('signupProfileFields').classList.toggle('hidden', !registering);
+    const tc=document.getElementById('termsConsentWrap'); tc.classList.toggle('hidden', !registering); tc.classList.toggle('flex', registering);
+    document.getElementById('authSubmitBtn').textContent = registering ? '회원가입 완료' : '로그인';
+    document.getElementById('loginPassword').autocomplete = registering ? 'new-password' : 'current-password';
+    document.getElementById('registerBtn').textContent = registering ? '이미 계정이 있나요? 로그인' : '처음이신가요? 회원가입';
+  }
+
+  function openLogin(mode = 'login') {
+    setAuthMode(mode);
+    const modal = document.getElementById('loginModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    (mode === 'reset-confirm' ? document.getElementById('loginPassword') : document.getElementById('loginEmail')).focus();
+  }
+
+  function showAuthMessage(message, isError = true) {
+    const el = document.getElementById('authMessage');
+    el.textContent = message;
+    el.classList.toggle('hidden', !message);
+    el.classList.toggle('text-red-700', isError);
+    el.classList.toggle('text-forest', !isError);
+  }
+
+  let recoveryPanelNext = null;
+  function showRecoveryCode(code, title, next) {
+    recoveryPanelNext = next || null;
+    document.getElementById('authModalTitle').textContent = title;
+    document.getElementById('authModalDescription').textContent = '비밀번호를 잊었을 때 쓰는 복구 코드예요.';
+    document.getElementById('recoveryCodeValue').textContent = code;
+    document.getElementById('loginForm').classList.add('hidden');
+    document.getElementById('recoveryCodePanel').classList.remove('hidden');
+    const modal = document.getElementById('loginModal');
+    modal.classList.remove('hidden'); modal.classList.add('flex');
+  }
+  function hideRecoveryCodePanel() {
+    document.getElementById('recoveryCodeValue').textContent = '';
+    document.getElementById('recoveryCodePanel').classList.add('hidden');
+    document.getElementById('loginForm').classList.remove('hidden');
+    const next = recoveryPanelNext; recoveryPanelNext = null;
+    if (next) next();
+  }
+
+  async function auth(action) {
+    const value = (id) => document.getElementById(id).value.trim();
+    const submit = document.getElementById('authSubmitBtn');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    submit.textContent = '처리 중...';
+    showAuthMessage('');
+    try {
+      if (action === 'register' && !document.getElementById('ageConfirm').checked) { showAuthMessage('만 14세 이상인 경우에만 가입할 수 있어요.'); submit.disabled=false; submit.textContent='회원가입 완료'; return; }
+      if (action === 'register' && !document.getElementById('termsConsent').checked) { showAuthMessage('이용약관과 개인정보처리방침에 동의해 주세요.'); submit.disabled=false; submit.textContent='회원가입 완료'; return; }
+      if (action === 'reset-request' || action === 'reset-confirm') {
+        const endpoint = action === 'reset-request' ? '/api/auth/reset-password-with-recovery-code' : '/api/auth/reset-password';
+        const payload2 = action === 'reset-request'
+          ? { email: value('loginEmail'), recoveryCode: value('loginRecoveryCode'), password: document.getElementById('loginPassword').value }
+          : { token: resetToken, password: document.getElementById('loginPassword').value };
+        const d2 = await api(endpoint, payload2);
+        resetToken = '';
+        history.replaceState(null, '', location.pathname);
+        document.getElementById('loginForm').reset();
+        if (d2.recoveryCode) {
+          showRecoveryCode(d2.recoveryCode, '새 복구 코드를 저장해 주세요', () => {
+            setAuthMode('login');
+            showAuthMessage('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.', false);
+          });
+        } else {
+          setAuthMode('login');
+          showAuthMessage('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.', false);
+        }
+        submit.disabled = false;
+        submit.textContent = '로그인';
+        return;
+      }
+      const payload = { email: value('loginEmail'), password: document.getElementById('loginPassword').value };
+      if (action === 'register') {
+        payload.displayName = value('loginNickname');
+        payload.ageConfirmed = document.getElementById('ageConfirm').checked;
+        payload.demographicsConsent = document.getElementById('profileConsent').checked;
+        payload.ageGroup = value('profileAge');
+        payload.gender = value('profileGender');
+        payload.occupation = value('profileOccupation');
+        payload.region = value('profileRegion');
+        payload.petName = value('petName');
+        payload.petSpecies = document.getElementById('petSpecies').value;
+        payload.petBreed = value('petBreed');
+        payload.petAgeGroup = document.getElementById('petAge').value;
+      }
+      const d = await api('/api/auth/' + action, payload);
+      if (!d.user || !d.user.display_name) throw new Error('서버 응답을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      currentUser = d.user.display_name;
+      isAdmin = !!d.isAdmin;
+      updateAuthUI();
+      document.getElementById('loginForm').reset();
+      setAuthMode('login');
+      showAuthMessage('');
+      if (d.recoveryCode) {
+        showRecoveryCode(d.recoveryCode, '복구 코드를 저장해 주세요', () => {
+          const modal = document.getElementById('loginModal');
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          showToast(currentUser + '님, 환영해요! 🐾');
+        });
+      } else {
+        const modal = document.getElementById('loginModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        showToast(currentUser + '님, 환영해요! 🐾');
+      }
+    } catch (e) {
+      showAuthMessage(e.message || '회원가입 요청을 처리하지 못했습니다.');
+    } finally {
+      submit.disabled = false;
+      submit.textContent = authMode === 'register' ? '회원가입 완료' : (authMode === 'reset-request' || authMode === 'reset-confirm') ? '비밀번호 바꾸기' : '로그인';
+    }
+  }
+
+  function toggleBookmark(id) {
+    const post = posts.find((p) => p.id === id);
+    if (!post) return;
+    post.bookmarked = !post.bookmarked;
+    bookmarks = posts.filter((p) => p.bookmarked).map((p) => p.id);
+    try { localStorage.setItem(BOOKMARK_KEY, JSON.stringify(bookmarks)); } catch (e) {}
+    renderPosts();
+    showToast(post.bookmarked ? '이야기를 저장했어요 🔖' : '저장을 해제했어요');
+    if (currentDetailId === id) {
+      document.getElementById('detailBookmarkText').textContent = post.bookmarked ? '저장됨' : '저장하기';
+    }
+  }
+
+  function updateHealthWarning(){ const w=document.getElementById('healthWarning'); if(w) w.classList.toggle('hidden', document.getElementById('postCategory').value !== '건강·영양'); }
+  document.getElementById('postCategory').addEventListener('change', updateHealthWarning);
+  document.getElementById('detailEditBtn').addEventListener('click', () => {
+    const post = posts.find((x) => x.id === currentDetailId); if (!post) return;
+    editingPostId = post.id; closeDetailModal(); openWriteModal();
+    document.getElementById('postCategory').value = post.category;
+    document.getElementById('postTitle').value = post.title;
+    document.getElementById('postContent').value = post.content;
+    resetPhotoState();
+    currentPhotoId = post.imageId || null;
+    if (currentPhotoId) setPhotoPreview('/api/images/' + currentPhotoId);
+    updateHealthWarning();
+  });
+  document.getElementById('detailDeleteBtn').addEventListener('click', async () => {
+    const id = currentDetailId; if (!id) return;
+    if (!window.confirm('이 글을 삭제할까요? 댓글·좋아요도 함께 삭제되며 되돌릴 수 없어요.')) return;
+    try { await api('/api/posts', { id }, 'DELETE'); closeDetailModal(); await loadPosts(); showToast('글을 삭제했어요.'); }
+    catch (e) { showToast(e.message); }
+  });
+  // ---------------- PWA: 홈 화면에 앱으로 설치 ----------------
+  let deferredInstallPrompt = null;
+  const INSTALL_BUTTON_IDS = ['installAppBtn', 'mobileInstallBtn'];
+
+  function isStandaloneMode() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  }
+
+  function updateInstallUI() {
+    const installed = isStandaloneMode();
+    INSTALL_BUTTON_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', installed);
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    updateInstallUI();
+    showToast('앱이 홈 화면에 설치되었어요! 📲');
+  });
+
+  function openInstallModal() {
+    const modal = document.getElementById('installModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeInstallModal() {
+    const modal = document.getElementById('installModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  async function handleInstallClick() {
+    document.getElementById('mobileMenu').classList.add('hidden');
+    if (isStandaloneMode()) {
+      showToast('이미 앱으로 설치되어 있어요 🐾');
+      return;
+    }
+    if (deferredInstallPrompt) {
+      const promptEvent = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      promptEvent.prompt();
+      try {
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          showToast('앱 설치를 시작했어요 📲');
+        }
+      } catch (e) {}
+      return;
+    }
+    openInstallModal();
+  }
+
+  // 입력값 확인 및 빠른 지우기: 비밀번호는 기본적으로 가리고 사용자가 직접 표시 전환
+  document.getElementById('togglePasswordVisibility').addEventListener('click', () => {
+    const input = document.getElementById('loginPassword');
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    const button = document.getElementById('togglePasswordVisibility');
+    button.textContent = visible ? '숨기기' : '보기';
+    button.setAttribute('aria-pressed', String(visible));
+    input.focus();
+  });
+  document.querySelectorAll('[data-clear-input]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const input = document.getElementById(button.dataset.clearInput);
+      if (!input) return;
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    });
+  });
+
+  // 이벤트 바인딩
+  updateAuthUI();
+  updateCategoryTabsUI();
+  updateInstallUI();
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(display-mode: standalone)');
+    if (mq.addEventListener) mq.addEventListener('change', updateInstallUI);
+  }
+  api('/api/auth/me').then((d) => { currentUser = d.user ? d.user.display_name : ''; isAdmin = !!d.isAdmin; updateAuthUI(); }).catch(() => {});
+  buildPosts();
+  renderPosts();
+  loadPosts();
+
+  INSTALL_BUTTON_IDS.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', handleInstallClick);
+  });
+  document.getElementById('closeInstallModal').addEventListener('click', closeInstallModal);
+  document.getElementById('closeInstallModalBtn').addEventListener('click', closeInstallModal);
+  document.getElementById('installModal').addEventListener('click', (e) => {
+    if (e.target.id === 'installModal') closeInstallModal();
+  });
+
+  document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+    document.getElementById('mobileMenu').classList.toggle('hidden');
+  });
+  document.querySelectorAll('.mobile-nav-link').forEach((link) => {
+    link.addEventListener('click', () => {
+      document.getElementById('mobileMenu').classList.add('hidden');
+    });
+  });
+
+  ['headerWriteBtn', 'mobileWriteBtn', 'communityWriteBtn', 'emptyWriteBtn', 'bannerJoinBtn', 'fabWriteBtn'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', () => {
+      document.getElementById('mobileMenu').classList.add('hidden');
+      openWriteModal();
+    });
+  });
+
+  const QUESTIONS=['오늘 산책에서 가장 기억에 남는 순간은?','우리 아이가 제일 좋아하는 간식은 무엇인가요?','처음 키울 때 가장 어려웠던 점은?','요즘 우리 아이의 귀여운 습관은?','산책 코스를 고를 때 무엇을 먼저 보세요?','털 관리, 다들 어떻게 하고 계세요?','우리 아이와 처음 만난 날을 기억하세요?'];
+  const todayQ=QUESTIONS[Math.floor(Date.now()/86400000)%QUESTIONS.length];
+  const tqEl=document.getElementById('todayQuestion'); if(tqEl) tqEl.textContent=todayQ;
+  function openWriteWith(category,title){ if(!currentUser) return openLogin(); openWriteModal(); document.getElementById('postCategory').value=category; if(title) document.getElementById('postTitle').value=title; }
+  const hq=document.getElementById('heroQuestionBtn'); if(hq) hq.addEventListener('click',()=>openWriteWith('질문·고민',''));
+  const tq=document.getElementById('todayQuestionBtn'); if(tq) tq.addEventListener('click',()=>openWriteWith('일상·놀이',todayQ));
+  document.getElementById('detailReportBtn').addEventListener('click', async () => {
+    const id=currentDetailId; if(!id) return;
+    if(!currentUser) return openLogin();
+    const reason=window.prompt('신고 사유를 골라 번호를 입력해 주세요.\n1 광고·홍보  2 비방·혐오  3 개인정보 노출  4 의료 단정·위험 정보  5 기타','5');
+    if(reason===null) return;
+    const map={'1':'광고·홍보','2':'비방·혐오','3':'개인정보 노출','4':'의료 단정·위험 정보','5':'기타'};
+    try{ const d=await api('/api/posts/'+id+'/report',{reason:map[reason.trim()]||'기타'}); showToast(d.already?'이미 신고한 글이에요.':'신고가 접수됐어요. 확인 후 조치할게요.'); }catch(e){ showToast(e.message); }
   });
   document.getElementById('closeWriteModal').addEventListener('click', closeWriteModal);
   document.getElementById('cancelWriteBtn').addEventListener('click', closeWriteModal);
@@ -482,64 +832,44 @@
     }
   });
 
-  let pendingAccountAction='';
-  function openAccountModal(){
-    document.getElementById('accountModalUser').textContent=currentUser+'님, 계정 설정을 선택해 주세요.';
-    document.getElementById('accountMenuActions').classList.remove('hidden');document.getElementById('accountActionForm').classList.add('hidden');
-    document.getElementById('accountPassword').value='';document.getElementById('accountDeleteConfirm').checked=false;pendingAccountAction='';
-    const modal=document.getElementById('accountModal');modal.classList.remove('hidden');modal.classList.add('flex');
-  }
-  function closeAccountModal(){
-    const modal=document.getElementById('accountModal');modal.classList.add('hidden');modal.classList.remove('flex');
-    const pw=document.getElementById('accountPassword');pw.value='';pw.type='password';document.getElementById('toggleAccountPassword').textContent='보기';pendingAccountAction='';
-  }
-  document.getElementById('authBtn').addEventListener('click',()=>{if(!currentUser)return openLogin();openAccountModal();});
-  document.getElementById('closeAccountModal').addEventListener('click',closeAccountModal);
-  document.getElementById('accountModal').addEventListener('click',e=>{if(e.target.id==='accountModal')closeAccountModal();});
-  document.querySelectorAll('[data-account-action]').forEach(button=>button.addEventListener('click',async()=>{
-    const action=button.dataset.accountAction;
-    if(action==='logout'){
-      button.disabled=true;try{await api('/api/auth/logout',{});currentUser='';isAdmin=false;updateAuthUI();closeAccountModal();showToast('로그아웃 되었어요.');}
-      catch(err){showToast(err.message);}finally{button.disabled=false;}return;
+  document.getElementById('authBtn').addEventListener('click', async () => {
+    if (!currentUser) return openLogin();
+    const menu = window.prompt(currentUser + '님 계정 메뉴\n1 로그아웃  2 선택정보 삭제  3 회원 탈퇴  4 복구 코드 재발급', '1');
+    if (menu === null) return;
+    if (menu.trim() === '2' || menu.trim() === '3') {
+      const isDelete = menu.trim() === '3';
+      if (!window.confirm(isDelete ? '탈퇴하면 내 글·댓글·계정 정보가 모두 삭제되며 되돌릴 수 없어요. 계속할까요?' : '연령대·성별·직업·지역·반려동물 정보를 삭제할까요? 글과 계정은 유지돼요.')) return;
+      const pw = window.prompt('확인을 위해 비밀번호를 입력해 주세요.');
+      if (!pw) return;
+      try {
+        await api('/api/auth/' + (isDelete ? 'delete-account' : 'delete-optional-info'), { password: pw });
+        if (isDelete) { currentUser=''; isAdmin=false; updateAuthUI(); await loadPosts(); showToast('탈퇴가 완료됐어요.'); }
+        else showToast('선택정보를 삭제했어요.');
+      } catch (e) { showToast(e.message); }
+      return;
     }
-    pendingAccountAction=action;document.getElementById('accountMenuActions').classList.add('hidden');document.getElementById('accountActionForm').classList.remove('hidden');
-    document.getElementById('accountPassword').value='';document.getElementById('accountDeleteConfirm').checked=false;
-    document.getElementById('accountDeleteConfirmWrap').classList.toggle('hidden',action!=='delete-account');
-    const desc={
-      'delete-optional-info':'현재 비밀번호를 입력하면 연령대·성별·직업·지역 및 선택 동의로 저장된 보호자·반려동물 정보를 삭제합니다. 계정과 게시글은 유지됩니다.',
-      'delete-account':'회원 탈퇴를 진행합니다. 계정과 게시글·댓글·사진 등 연결된 정보가 삭제되며 되돌릴 수 없습니다.',
-      'reissue-recovery-code':'현재 비밀번호를 확인한 뒤 새 복구 코드를 발급합니다. 기존 복구 코드는 즉시 사용할 수 없게 됩니다.'
-    };
-    document.getElementById('accountActionDescription').textContent=desc[action]||'현재 비밀번호를 입력해 주세요.';
-    document.getElementById('accountActionMessage').classList.add('hidden');
-    document.getElementById('accountActionSubmit').textContent=action==='delete-account'?'회원 탈퇴 진행':action==='reissue-recovery-code'?'복구 코드 재발급':'선택정보 삭제';
-    document.getElementById('accountPassword').focus();
-  }));
-  document.getElementById('accountActionCancel').addEventListener('click',()=>{
-    document.getElementById('accountActionForm').classList.add('hidden');document.getElementById('accountMenuActions').classList.remove('hidden');
-    document.getElementById('accountPassword').value='';pendingAccountAction='';
-  });
-  document.getElementById('toggleAccountPassword').addEventListener('click',()=>{
-    const input=document.getElementById('accountPassword');input.type=input.type==='password'?'text':'password';
-    document.getElementById('toggleAccountPassword').textContent=input.type==='password'?'보기':'숨기기';
-  });
-  document.getElementById('accountActionForm').addEventListener('submit',async e=>{
-    e.preventDefault();if(!pendingAccountAction)return;
-    if(pendingAccountAction==='delete-account'&&!document.getElementById('accountDeleteConfirm').checked){
-      const msg=document.getElementById('accountActionMessage');msg.textContent='탈퇴에 따른 데이터 삭제 내용을 확인해 주세요.';msg.classList.remove('hidden');return;
+    if (menu.trim() === '4') {
+      if (!window.confirm('새 복구 코드를 발급하면 기존 코드는 더 이상 쓸 수 없어요. 계속할까요?')) return;
+      const pw = window.prompt('확인을 위해 비밀번호를 입력해 주세요.');
+      if (!pw) return;
+      try {
+        const d = await api('/api/auth/reissue-recovery-code', { password: pw });
+        showRecoveryCode(d.recoveryCode, '새 복구 코드를 저장해 주세요', () => {
+          const modal = document.getElementById('loginModal');
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        });
+      } catch (e) { showToast(e.message); }
+      return;
     }
-    const submit=document.getElementById('accountActionSubmit');submit.disabled=true;
-    try{
-      if(pendingAccountAction==='reissue-recovery-code'){
-        const d=await api('/api/auth/reissue-recovery-code',{password:document.getElementById('accountPassword').value});closeAccountModal();
-        showRecoveryCode(d.recoveryCode,'새 복구 코드를 저장해 주세요',()=>{const modal=document.getElementById('loginModal');modal.classList.add('hidden');modal.classList.remove('flex');});
-      }else{
-        const deleting=pendingAccountAction==='delete-account';
-        await api('/api/auth/'+(deleting?'delete-account':'delete-optional-info'),{password:document.getElementById('accountPassword').value});closeAccountModal();
-        if(deleting){currentUser='';isAdmin=false;updateAuthUI();await loadPosts();showToast('탈퇴가 완료됐어요.');}else showToast('선택정보를 삭제했어요.');
-      }
-    }catch(err){const msg=document.getElementById('accountActionMessage');msg.textContent=err.message||'요청을 처리하지 못했습니다.';msg.classList.remove('hidden');}
-    finally{submit.disabled=false;}
+    if (menu.trim() !== '1') return;
+    try {
+      await api('/api/auth/logout', {});
+      currentUser = '';
+      isAdmin = false;
+      updateAuthUI();
+      showToast('로그아웃 되었어요.');
+    } catch (e) { showToast(e.message); }
   });
   document.getElementById('closeLoginModal').addEventListener('click', () => {
     const modal = document.getElementById('loginModal');
