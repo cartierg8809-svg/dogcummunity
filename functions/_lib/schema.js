@@ -72,6 +72,14 @@ export function ensureSchema(env) {
           console.error(`[schema] 신고 중복 방지 인덱스 생성 실패: ${name}`, error);
         }
       }
+      // 인증 시도 제한 만료 정리용 인덱스. 실패해도 앱 요청은 계속합니다.
+      try {
+        await env.DB.prepare(
+          "CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_window_start ON auth_rate_limits(window_start)"
+        ).run();
+      } catch (error) {
+        console.error("[schema] 인증 시도 제한 만료 인덱스 생성 실패", error);
+      }
       await ensureColumn(env.DB, "posts", "image_id", "TEXT");
       // 회원가입 화면에서 선택한 반려동물 나이대를 보관합니다.
       await ensureColumn(env.DB, "pets", "age_group", "TEXT");
