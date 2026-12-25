@@ -41,8 +41,36 @@ function timingSafeEqual(a, b) {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-async function rateLimited(env, key, limit, windowSeconds) {
-  const keyHash = await sha256(key);
+// 인증 시도 제한 키는 비밀키 HMAC-SHA-256으로 변환해 저장합니다.
+// 시크릿(AUTH_RATE_LIMIT_HMAC_SECRET)이 없거나 UTF-8 32바이트 미만이면
+// 약한 해시로 떨어지지 않고 제한 경로만 503으로 막습니다(fail closed).
+// 구 SHA-256 행은 코드로 지우지 않습니다. 새 코드 배포가 적용된 시각을
+// 기록해 두고, 그 시각 이전(window_start < 적용 시각) 행만 운영 DB에서
+// 조건부로 삭제합니다(전환 뒤 생긴 HMAC 행은 남김).
+async function prepareRateLimitHashes(env, keys) {
+  const secret = env.AUTH_RATE_LIMIT_HMAC_SECRET;
+  const encoder = new TextEncoder();
+  if (typeof secret !== "string" || encoder.encode(secret).length < 32) {
+    console.error("[auth] AUTH_RATE_LIMIT_HMAC_SECRET 미설정/길이 부족");
+    return null;
+  }
+  try {
+    const cryptoKey = await crypto.subtle.importKey(
+      "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+    );
+    const hashes = [];
+    // 첫 집계 전에 모든 해시를 준비해 카운터가 일부만 오르는 일을 막습니다.
+    for (const key of keys) {
+      const signature = await crypto.subtle.sign("HMAC", cryptoKey, encoder.encode(key));
+      hashes.push([...new Uint8Array(signature)].map(v => v.toString(16).padStart(2, "0")).join(""));
+    }
+    return hashes;
+  } catch (error) {
+    console.error("[auth] 시도 제한 해시 준비 실패", error instanceof Error ? error.name : "Unknown");
+    return null;
+  }
+}
+async function rateLimited(env, keyHash, limit, windowSeconds) {
   const now = Math.floor(Date.now() / 1000);
   const resetBefore = now - windowSeconds;
   // 한 번의 UPSERT로 시도 횟수를 원자적으로 증가시켜 동시 요청의 제한 우회를 막습니다.
@@ -55,6 +83,24 @@ async function rateLimited(env, key, limit, windowSeconds) {
     RETURNING count
   `).bind(keyHash, now, resetBefore, resetBefore).first();
   return Number(row?.count || 0) > limit;
+}
+// 만료된 시도 제한 기록을 요청마다 최대 100개 정리합니다.
+// 정리가 실패해도 본 요청(로그인 등)은 계속 진행합니다.
+async function cleanupAuthRateLimits(env) {
+  const cutoff = Math.floor(Date.now() / 1000) - 3600;
+  try {
+    await env.DB.prepare(`
+      DELETE FROM auth_rate_limits
+      WHERE key_hash IN (
+        SELECT key_hash FROM auth_rate_limits
+        WHERE window_start <= ?
+        ORDER BY window_start ASC
+        LIMIT 100
+      )
+    `).bind(cutoff).run();
+  } catch (error) {
+    console.error("[auth] 시도 제한 만료 기록 정리 실패", error instanceof Error ? error.name : "Unknown");
+  }
 }
 async function sendResetMail(env, email, link) {
   // 메일 발송은 Resend 연동(RESEND_API_KEY + MAIL_FROM)이 설정된 경우에만 동작합니다.
@@ -75,6 +121,7 @@ async function handleAuthRequest({ request, env, params }) {
   await ensureSchema(env);
   if (request.method !== "POST" && !(params.action === "me" && request.method === "GET")) return json({error:"Method not allowed"},405);
   if (isCrossOrigin(request)) return json({error:"허용되지 않은 요청 출처입니다."},403);
+  await cleanupAuthRateLimits(env);
   const action = params.action;
   if (action === "me") {
     const user = await currentUser(request, env);
@@ -139,8 +186,10 @@ async function handleAuthRequest({ request, env, params }) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || code.length !== 20 || newPassword.length < 10 || newPassword.length > 128)
       return json({error:"이메일, 복구 코드, 새 비밀번호(10자 이상)를 확인해 주세요."},400);
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    const limited = (await rateLimited(env, "recovery-email:" + email, 5, 3600)) ||
-                    (await rateLimited(env, "recovery-ip:" + ip, 10, 3600));
+    const hashes = await prepareRateLimitHashes(env, ["recovery-email:" + email, "recovery-ip:" + ip]);
+    if (!hashes) return json({error:"잠시 후 다시 시도해 주세요."},503);
+    const limited = (await rateLimited(env, hashes[0], 5, 3600)) ||
+                    (await rateLimited(env, hashes[1], 10, 3600));
     if (limited) return json({error:"시도가 너무 많아요. 한 시간 뒤에 다시 시도해 주세요."},429);
     // 가입 여부와 코드 일치 여부를 구분해 알려주지 않습니다.
     const genericError = {error:"이메일 또는 복구 코드가 맞지 않아요. 가입 때 저장한 코드를 확인해 주세요."};
@@ -181,8 +230,10 @@ async function handleAuthRequest({ request, env, params }) {
     if (!env.RESEND_API_KEY || !env.MAIL_FROM)
       return json({error:"비밀번호 찾기 메일 발송이 아직 준비 중이에요. 운영자에게 문의해 주세요."},503);
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    const limited = (await rateLimited(env, "reset-email:" + email, 3, 3600)) ||
-                    (await rateLimited(env, "reset-ip:" + ip, 10, 3600));
+    const hashes = await prepareRateLimitHashes(env, ["reset-email:" + email, "reset-ip:" + ip]);
+    if (!hashes) return json({error:"잠시 후 다시 시도해 주세요."},503);
+    const limited = (await rateLimited(env, hashes[0], 3, 3600)) ||
+                    (await rateLimited(env, hashes[1], 10, 3600));
     // 가입 여부를 드러내지 않도록 결과는 항상 같은 문구로 답합니다.
     const generic = { ok: true, message: "가입된 이메일이면 재설정 링크를 보냈어요. 메일함을 확인해 주세요." };
     if (limited) return json(generic);
@@ -217,13 +268,17 @@ async function handleAuthRequest({ request, env, params }) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   if (action === "login") {
     // IP를 바꿔가며 대입하는 경우까지 막도록 이메일 단독 상한도 둡니다.
-    const limited = (await rateLimited(env, "login-email-ip:" + email + ":" + ip, 10, 3600)) ||
-                    (await rateLimited(env, "login-email:" + email, 20, 3600)) ||
-                    (await rateLimited(env, "login-ip:" + ip, 30, 3600));
+    const hashes = await prepareRateLimitHashes(env, ["login-email-ip:" + email + ":" + ip, "login-email:" + email, "login-ip:" + ip]);
+    if (!hashes) return json({error:"잠시 후 다시 시도해 주세요."},503);
+    const limited = (await rateLimited(env, hashes[0], 10, 3600)) ||
+                    (await rateLimited(env, hashes[1], 20, 3600)) ||
+                    (await rateLimited(env, hashes[2], 30, 3600));
     if (limited) return json({error:"로그인 시도가 너무 많아요. 한 시간 뒤에 다시 시도해 주세요."},429);
   }
   if (action === "register") {
-    if (await rateLimited(env, "register-ip:" + ip, 10, 3600))
+    const hashes = await prepareRateLimitHashes(env, ["register-ip:" + ip]);
+    if (!hashes) return json({error:"잠시 후 다시 시도해 주세요."},503);
+    if (await rateLimited(env, hashes[0], 10, 3600))
       return json({error:"가입 시도가 너무 많아요. 한 시간 뒤에 다시 시도해 주세요."},429);
     if (body.ageConfirmed !== true) return json({error:"만 14세 이상인 경우에만 가입할 수 있어요."},400);
     // 관리자 이메일은 이메일 인증이 없어 선점 가입을 막습니다(기존 계정은 아래 중복 검사와 동일 응답).
