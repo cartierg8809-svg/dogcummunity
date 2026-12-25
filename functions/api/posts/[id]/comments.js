@@ -1,5 +1,5 @@
 import { currentUser, isCrossOrigin, isAdminUser, sha256 } from "../../../_lib/auth.js";
-import { ensureSchema, consumeContentRateLimit } from "../../../_lib/schema.js";
+import { ensureSchema, consumeContentRateLimit, createReport } from "../../../_lib/schema.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 export async function onRequest({request,env,params}){
  await ensureSchema(env);
@@ -21,11 +21,9 @@ export async function onRequest({request,env,params}){
    const comment=await env.DB.prepare("SELECT id,user_id FROM comments WHERE id=? AND post_id=?").bind(commentId,postId).first();
    if(!comment)return json({error:"댓글을 찾을 수 없습니다."},404);
    if(comment.user_id===user.id)return json({error:"내 댓글은 신고할 수 없어요."},400);
-   const dup=await env.DB.prepare("SELECT id FROM reports WHERE reporter_id=? AND comment_id=?").bind(user.id,commentId).first();
-   if(dup)return json({ok:true,already:true});
-   const rate=await consumeContentRateLimit(env,user.id,"comment_report",5,3600);
-   if(!rate.allowed)return json({error:"신고가 너무 잦아요. 잠시 후 다시 시도해 주세요."},429);
-   await env.DB.prepare("INSERT INTO reports(id,reporter_id,comment_id,reason) VALUES(?,?,?,?)").bind(crypto.randomUUID(),user.id,commentId,detail?reason+" — "+detail:reason).run();
+   const result=await createReport(env,{userId:user.id,targetId:commentId,targetColumn:"comment_id",action:"comment_report",reason:detail?reason+" — "+detail:reason});
+   if(result.already)return json({ok:true,already:true});
+   if(result.limited)return json({error:"신고가 너무 잦아요. 잠시 후 다시 시도해 주세요."},429);
    return json({ok:true},201);
   }
   const body=String(b.body||"").trim();if(body.length<1||body.length>1500)return json({error:"댓글은 1~1500자로 입력해 주세요."},400);

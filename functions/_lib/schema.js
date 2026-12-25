@@ -61,6 +61,17 @@ export function ensureSchema(env) {
       ]);
       await ensureColumn(env.DB, "reports", "comment_id", "TEXT");
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_reports_comment ON reports(comment_id)").run();
+      // 신고 중복 방지 부분 유니크 인덱스. 기존 중복 행이 있으면 생성만 실패시키고
+      // 앱 요청은 계속 진행합니다(중복 차단은 createReport의 NOT EXISTS가 맡음).
+      for (const [name, column] of [["idx_reports_unique_post", "post_id"], ["idx_reports_unique_comment", "comment_id"]]) {
+        try {
+          await env.DB.prepare(
+            `CREATE UNIQUE INDEX IF NOT EXISTS ${name} ON reports(reporter_id, ${column}) WHERE ${column} IS NOT NULL`
+          ).run();
+        } catch (error) {
+          console.error(`[schema] 신고 중복 방지 인덱스 생성 실패: ${name}`, error);
+        }
+      }
       await ensureColumn(env.DB, "posts", "image_id", "TEXT");
       // 회원가입 화면에서 선택한 반려동물 나이대를 보관합니다.
       await ensureColumn(env.DB, "pets", "age_group", "TEXT");
@@ -84,6 +95,49 @@ export async function consumeContentRateLimit(env, userId, action, limit, window
   `).bind(userId, action, now, resetBefore, resetBefore).first();
   const retryAfterSeconds = Math.max(1, Number(row.window_start) + windowSeconds - now);
   return { allowed: Number(row.count) <= limit, count: Number(row.count), retryAfterSeconds };
+}
+
+// 신고 중복 확인·도배 제한·저장을 D1 batch 한 묶음으로 처리합니다.
+// batch에는 prepared statement만 넘깁니다(.all()을 넣으면 즉시 실행돼 원자성이 깨짐).
+// 이미 신고한 대상은 제한 횟수를 소모하지 않고, 유니크 인덱스가 없어도
+// 두 번째 문장의 NOT EXISTS가 순차·동시 중복 저장을 막습니다.
+export async function createReport(env, { userId, targetId, targetColumn, action, reason, limit = 5, windowSeconds = 3600 }) {
+  if (!["post_id", "comment_id"].includes(targetColumn)) {
+    throw new Error("Invalid report target");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const resetBefore = now - windowSeconds;
+  const results = await env.DB.batch([
+    env.DB.prepare(`
+      INSERT INTO content_rate_limits(user_id, action, window_start, count)
+      SELECT ?, ?, ?, 1
+      WHERE NOT EXISTS (
+        SELECT 1 FROM reports WHERE reporter_id = ? AND ${targetColumn} = ?
+      )
+      ON CONFLICT(user_id, action) DO UPDATE SET
+        window_start = CASE WHEN content_rate_limits.window_start <= ? THEN excluded.window_start ELSE content_rate_limits.window_start END,
+        count = CASE WHEN content_rate_limits.window_start <= ? THEN 1 ELSE content_rate_limits.count + 1 END
+      RETURNING count
+    `).bind(userId, action, now, userId, targetId, resetBefore, resetBefore),
+    env.DB.prepare(`
+      INSERT INTO reports(id, reporter_id, ${targetColumn}, reason)
+      SELECT ?, ?, ?, ?
+      WHERE EXISTS (
+        SELECT 1 FROM content_rate_limits WHERE user_id = ? AND action = ? AND count <= ?
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM reports WHERE reporter_id = ? AND ${targetColumn} = ?
+      )
+      ON CONFLICT DO NOTHING
+      RETURNING id
+    `).bind(crypto.randomUUID(), userId, targetId, reason, userId, action, limit, userId, targetId)
+  ]);
+  if (results[1]?.results?.length) return { created: true };
+  const duplicate = await env.DB.prepare(
+    `SELECT id FROM reports WHERE reporter_id = ? AND ${targetColumn} = ? LIMIT 1`
+  ).bind(userId, targetId).first();
+  if (duplicate) return { already: true };
+  return { limited: true };
 }
 
 // 이미지 행 삭제 + R2 객체 정리 (실패해도 DB 삭제는 진행)
