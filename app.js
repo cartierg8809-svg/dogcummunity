@@ -1118,6 +1118,7 @@
   function dayKey(d){return 'pogeun-routine-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
   function load(d){try{return JSON.parse(localStorage.getItem(dayKey(d)))||{}}catch(e){return{}}}
   var today=new Date(); var key=dayKey(today); var state=load(today);
+  var lastNoticeKey=null;
   var labels={appetite:'식욕이',energy:'활력이',stool:'배변이',vomit:'구토가'}; var condKeys=['appetite','energy','stool'];
   function hasRecord(s){return ['walk','meal','water'].some(function(k){return !!s[k]})||Object.keys(labels).some(function(k){return s[k]==='same'||s[k]==='diff'})||!!(s.memo&&String(s.memo).trim());}
   function save(){try{Object.keys(state).forEach(function(k){if(!state[k])delete state[k]});if(!state.walk)delete state.walkMin;if(hasRecord(state))localStorage.setItem(key,JSON.stringify(state));else localStorage.removeItem(key);}catch(e){}}
@@ -1168,6 +1169,9 @@
       else if(recorded>=3) html+='<br>평소와 크게 다른 모습은 없어요.';
       else html+='<br>며칠 기록하면 변화를 알아차리기 쉬워요.';
       w.innerHTML=html;
+      var noticeKey=notices.join('|');
+      if(notices.length && noticeKey!==lastNoticeKey){var wd=document.getElementById('routineWeekDetails'); if(wd) wd.open=true;}
+      lastNoticeKey=noticeKey;
     }
     // 이번 달 점 요약 (기존 7일 점 확장, 이 기기 기록만)
     var monthEl=document.getElementById('routineMonth');
