@@ -395,7 +395,7 @@
   }
 
   function openWriteModal() {
-    if (!currentUser) { showToast('글을 쓰려면 먼저 로그인해 주세요.'); return openLogin(); }
+    if (!currentUser) { showToast('글을 쓰려면 먼저 로그인해 주세요.'); openLogin(); pendingWriteIntent = 'general'; return; }
     if (!editingPostId) { document.getElementById('writeForm').reset(); resetPhotoState(); }
     updateHealthWarning();
     const modal = document.getElementById('writeModal');
@@ -496,6 +496,17 @@
   }
 
   let authMode = 'login';
+  // 비로그인 글쓰기 복귀 의도: 메모리 변수에 상수 하나만 보관한다(general/question/today).
+  let pendingWriteIntent = null;
+  // 로그인 창 세대: 창을 새로 열거나 사용자가 닫을 때마다 올려 늦은 응답을 구분한다.
+  let authGeneration = 0;
+  function resumePendingWrite(intent) {
+    if (!['general', 'question', 'today'].includes(intent)) return;
+    editingPostId = null;
+    if (intent === 'general') openWriteModal();
+    else if (intent === 'question') openWriteWith('질문·고민', '');
+    else openWriteWith('일상·놀이', todayQ);
+  }
 
   let resetToken = '';
   function setAuthMode(mode) {
@@ -542,6 +553,8 @@
   }
 
   function openLogin(mode = 'login') {
+    authGeneration++;
+    pendingWriteIntent = null;
     clearRecoveryCodePanel();
     setAuthMode(mode);
     const modal = document.getElementById('loginModal');
@@ -583,6 +596,8 @@
   // 사용자가 로그인 창을 닫는 모든 경로(닫기 버튼·바깥 클릭·ESC)가 여기를 거친다.
   // 복구 코드 패널이 보이는 상태에서 닫으면 코드와 콜백을 버리고 재발급 안내를 띄운다.
   function dismissAuthModal() {
+    authGeneration++;
+    pendingWriteIntent = null;
     const panelVisible = !document.getElementById('recoveryCodePanel').classList.contains('hidden');
     clearRecoveryCodePanel();
     const modal = document.getElementById('loginModal');
@@ -595,6 +610,7 @@
     const value = (id) => document.getElementById(id).value.trim();
     const submit = document.getElementById('authSubmitBtn');
     if (submit.disabled) return;
+    const gen = authGeneration;
     submit.disabled = true;
     submit.textContent = '처리 중...';
     showAuthMessage('');
@@ -607,10 +623,26 @@
           ? { email: value('loginEmail'), recoveryCode: value('loginRecoveryCode'), password: document.getElementById('loginPassword').value }
           : { token: resetToken, password: document.getElementById('loginPassword').value };
         const d2 = await api(endpoint, payload2);
+        const staleReset = gen !== authGeneration;
         resetToken = '';
         history.replaceState(null, '', location.pathname);
+        if (staleReset) {
+          // 창을 닫았거나 다시 연 뒤 도착한 응답: 새 창의 입력·모드는 건드리지 않는다.
+          // 다만 새 복구 코드는 한 번만 보여주므로 패널은 표시하고, 복귀 의도는 버린다.
+          pendingWriteIntent = null;
+          if (d2.recoveryCode) {
+            showRecoveryCode(d2.recoveryCode, '새 복구 코드를 저장해 주세요', () => {
+              setAuthMode('login');
+              showAuthMessage('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.', false);
+            });
+          } else {
+            showToast('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.');
+          }
+          return;
+        }
         document.getElementById('loginForm').reset();
         if (d2.recoveryCode) {
+          // 복귀 의도는 유지한다. 코드 확인 후 로그인 화면에서 재로그인하면 글쓰기로 복귀한다.
           showRecoveryCode(d2.recoveryCode, '새 복구 코드를 저장해 주세요', () => {
             setAuthMode('login');
             showAuthMessage('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.', false);
@@ -619,8 +651,6 @@
           setAuthMode('login');
           showAuthMessage('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.', false);
         }
-        submit.disabled = false;
-        submit.textContent = '로그인';
         return;
       }
       const payload = { email: value('loginEmail'), password: document.getElementById('loginPassword').value };
@@ -639,27 +669,52 @@
       }
       const d = await api('/api/auth/' + action, payload);
       if (!d.user || !d.user.display_name) throw new Error('서버 응답을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      const stale = gen !== authGeneration;
       currentUser = d.user.display_name;
       isAdmin = !!d.isAdmin;
       updateAuthUI();
+      if (stale) {
+        // 늦은 성공 응답: 로그인 상태와 토스트만 반영하고 새 창은 건드리지 않는다.
+        // 가입 복구 코드는 한 번만 보여주므로 패널은 표시한다. 복귀 의도는 버린다.
+        pendingWriteIntent = null;
+        if (d.recoveryCode) {
+          showRecoveryCode(d.recoveryCode, '복구 코드를 저장해 주세요', () => {
+            const modal = document.getElementById('loginModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            showToast(currentUser + '님, 환영해요! 🐾');
+          });
+        } else {
+          showToast(currentUser + '님, 환영해요! 🐾');
+        }
+        return;
+      }
+      // 복귀 의도는 먼저 꺼내고 비운 뒤 창을 닫는다.
+      const intent = pendingWriteIntent;
+      pendingWriteIntent = null;
       document.getElementById('loginForm').reset();
       setAuthMode('login');
       showAuthMessage('');
       if (d.recoveryCode) {
+        // 가입: 코드 확인 전에는 글쓰기를 열지 않고, 확인 콜백에서 복귀한다.
         showRecoveryCode(d.recoveryCode, '복구 코드를 저장해 주세요', () => {
           const modal = document.getElementById('loginModal');
           modal.classList.add('hidden');
           modal.classList.remove('flex');
-          showToast(currentUser + '님, 환영해요! 🐾');
+          if (intent) resumePendingWrite(intent);
+          else showToast(currentUser + '님, 환영해요! 🐾');
         });
       } else {
         const modal = document.getElementById('loginModal');
         modal.classList.add('hidden');
         modal.classList.remove('flex');
-        showToast(currentUser + '님, 환영해요! 🐾');
+        if (intent) resumePendingWrite(intent);
+        else showToast(currentUser + '님, 환영해요! 🐾');
       }
     } catch (e) {
-      showAuthMessage(e.message || '회원가입 요청을 처리하지 못했습니다.');
+      // 늦은 실패 응답은 새 창에 쓰지 않고 토스트로만 알린다. 같은 창의 실패는 복귀 의도를 유지한다.
+      if (gen !== authGeneration) showToast(e.message || '요청을 처리하지 못했습니다.');
+      else showAuthMessage(e.message || '회원가입 요청을 처리하지 못했습니다.');
     } finally {
       submit.disabled = false;
       submit.textContent = authMode === 'register' ? '회원가입 완료' : (authMode === 'reset-request' || authMode === 'reset-confirm') ? '비밀번호 바꾸기' : '로그인';
@@ -821,9 +876,9 @@
   const QUESTIONS=['오늘 산책에서 가장 기억에 남는 순간은?','우리 아이가 제일 좋아하는 간식은 무엇인가요?','처음 키울 때 가장 어려웠던 점은?','요즘 우리 아이의 귀여운 습관은?','산책 코스를 고를 때 무엇을 먼저 보세요?','털 관리, 다들 어떻게 하고 계세요?','우리 아이와 처음 만난 날을 기억하세요?'];
   const todayQ=QUESTIONS[Math.floor(Date.now()/86400000)%QUESTIONS.length];
   const tqEl=document.getElementById('todayQuestion'); if(tqEl) tqEl.textContent=todayQ;
-  function openWriteWith(category,title){ if(!currentUser){ showToast('글을 쓰려면 먼저 로그인해 주세요.'); return openLogin(); } openWriteModal(); document.getElementById('postCategory').value=category; if(title) document.getElementById('postTitle').value=title; }
-  const hq=document.getElementById('heroQuestionBtn'); if(hq) hq.addEventListener('click',()=>openWriteWith('질문·고민',''));
-  const tq=document.getElementById('todayQuestionBtn'); if(tq) tq.addEventListener('click',()=>openWriteWith('일상·놀이',todayQ));
+  function openWriteWith(category,title,intent){ if(!currentUser){ showToast('글을 쓰려면 먼저 로그인해 주세요.'); openLogin(); if(intent==='question'||intent==='today') pendingWriteIntent=intent; return; } openWriteModal(); document.getElementById('postCategory').value=category; if(title) document.getElementById('postTitle').value=title; }
+  const hq=document.getElementById('heroQuestionBtn'); if(hq) hq.addEventListener('click',()=>openWriteWith('질문·고민','','question'));
+  const tq=document.getElementById('todayQuestionBtn'); if(tq) tq.addEventListener('click',()=>openWriteWith('일상·놀이',todayQ,'today'));
   let reportTargetType = '', reportTargetId = '', reportPostId = '';
   function openReportModal(type,targetId,postId=''){
     if(!currentUser){ showToast('신고하려면 먼저 로그인해 주세요. 권리 침해 신고는 운영 규칙을 확인해 주세요.'); return openLogin(); }
