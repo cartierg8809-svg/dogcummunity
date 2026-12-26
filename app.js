@@ -542,6 +542,7 @@
   }
 
   function openLogin(mode = 'login') {
+    clearRecoveryCodePanel();
     setAuthMode(mode);
     const modal = document.getElementById('loginModal');
     modal.classList.remove('hidden');
@@ -568,12 +569,26 @@
     const modal = document.getElementById('loginModal');
     modal.classList.remove('hidden'); modal.classList.add('flex');
   }
-  function hideRecoveryCodePanel() {
+  function clearRecoveryCodePanel() {
     document.getElementById('recoveryCodeValue').textContent = '';
     document.getElementById('recoveryCodePanel').classList.add('hidden');
     document.getElementById('loginForm').classList.remove('hidden');
-    const next = recoveryPanelNext; recoveryPanelNext = null;
+    recoveryPanelNext = null;
+  }
+  function hideRecoveryCodePanel() {
+    const next = recoveryPanelNext;
+    clearRecoveryCodePanel();
     if (next) next();
+  }
+  // 사용자가 로그인 창을 닫는 모든 경로(닫기 버튼·바깥 클릭·ESC)가 여기를 거친다.
+  // 복구 코드 패널이 보이는 상태에서 닫으면 코드와 콜백을 버리고 재발급 안내를 띄운다.
+  function dismissAuthModal() {
+    const panelVisible = !document.getElementById('recoveryCodePanel').classList.contains('hidden');
+    clearRecoveryCodePanel();
+    const modal = document.getElementById('loginModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    if (panelVisible) showToast('복구 코드를 저장하지 못했다면 로그인 후 계정 메뉴에서 재발급해 주세요.');
   }
 
   async function auth(action) {
@@ -846,10 +861,7 @@
     if (e.target.id === 'detailModal') closeDetailModal();
   });
   document.getElementById('loginModal').addEventListener('click', (e) => {
-    if (e.target.id === 'loginModal') {
-      e.target.classList.add('hidden');
-      e.target.classList.remove('flex');
-    }
+    if (e.target.id === 'loginModal') dismissAuthModal();
   });
 
   let pendingAccountAction='';
@@ -911,11 +923,7 @@
     }catch(err){const msg=document.getElementById('accountActionMessage');msg.textContent=err.message||'요청을 처리하지 못했습니다.';msg.classList.remove('hidden');}
     finally{submit.disabled=false;}
   });
-  document.getElementById('closeLoginModal').addEventListener('click', () => {
-    const modal = document.getElementById('loginModal');
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-  });
+  document.getElementById('closeLoginModal').addEventListener('click', dismissAuthModal);
   document.getElementById('loginForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -939,7 +947,7 @@
     if (closeIfOpen('accountModal', closeAccountModal)) return;
     if (closeIfOpen('writeModal', closeWriteModal)) return;
     if (closeIfOpen('detailModal', closeDetailModal)) return;
-    closeIfOpen('loginModal', () => { const m=document.getElementById('loginModal'); m.classList.add('hidden'); m.classList.remove('flex'); });
+    closeIfOpen('loginModal', dismissAuthModal);
   });
   // 메일 링크(?reset=토큰)로 들어오면 새 비밀번호 화면을 바로 엽니다.
   const resetParam = new URLSearchParams(location.search).get('reset');
