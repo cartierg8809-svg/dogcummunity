@@ -156,3 +156,34 @@ export async function deleteImageRow(env, image) {
   }
   await env.DB.prepare("DELETE FROM post_images WHERE id=?").bind(image.id).run();
 }
+
+// 도배 제한 IP 식별값은 기존 비밀키에서 용도 전용 파생키를 만들어 HMAC으로 변환합니다.
+// 루트 키를 교체하면 인증·도배 제한 기록이 함께 초기화되는 것을 감수합니다.
+// 비밀키가 없거나 짧으면 약한 해시로 되돌아가지 않고 IP 제한만 건너뜁니다.
+let lastContentIpSecretWarningAt = 0;
+function warnContentIpSecret() {
+  const now = Date.now();
+  if (now - lastContentIpSecretWarningAt < 60 * 60 * 1000) return;
+  lastContentIpSecretWarningAt = now;
+  console.warn("[content-rate-limit] IP restriction skipped: secret unavailable");
+}
+export async function createContentIpRateLimitKey(env, ip) {
+  if (!ip) return null;
+  const secret = env.AUTH_RATE_LIMIT_HMAC_SECRET;
+  const encoder = new TextEncoder();
+  if (typeof secret !== "string" || encoder.encode(secret).length < 32) {
+    warnContentIpSecret();
+    return null;
+  }
+  try {
+    const rootKey = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const derivedBytes = await crypto.subtle.sign("HMAC", rootKey, encoder.encode("dogcommunity:content-ip-rate-limit:v1"));
+    const derivedKey = await crypto.subtle.importKey("raw", derivedBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const digest = await crypto.subtle.sign("HMAC", derivedKey, encoder.encode(ip));
+    const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    return "content-ip-v2:" + hex;
+  } catch {
+    warnContentIpSecret();
+    return null;
+  }
+}
