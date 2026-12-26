@@ -795,7 +795,7 @@
     });
   });
 
-  ['headerWriteBtn', 'mobileWriteBtn', 'communityWriteBtn', 'emptyWriteBtn', 'bannerJoinBtn', 'fabWriteBtn'].forEach((id) => {
+  ['headerWriteBtn', 'mobileWriteBtn', 'communityWriteBtn', 'emptyWriteBtn', 'bannerJoinBtn'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('click', () => {
       document.getElementById('mobileMenu').classList.add('hidden');

@@ -96,10 +96,10 @@
       </nav>
 
       <div class="flex items-center gap-2 sm:gap-3">
-        <button id="installAppBtn" type="button" title="홈 화면에 앱으로 설치" aria-label="홈 화면에 앱으로 설치" class="inline-flex items-center gap-1.5 rounded-full border border-forest/30 bg-white px-3 py-2 text-sm font-semibold text-forest transition hover:border-forest hover:bg-sage">
+        <span class="hidden sm:block"><button id="installAppBtn" type="button" title="홈 화면에 앱으로 설치" aria-label="홈 화면에 앱으로 설치" class="inline-flex items-center gap-1.5 rounded-full border border-forest/30 bg-white px-3 py-2 text-sm font-semibold text-forest transition hover:border-forest hover:bg-sage">
           <span aria-hidden="true">📲</span>
           <span class="hidden sm:inline">앱 설치</span>
-        </button>
+        </button></span>
         <button id="headerWriteBtn" type="button" class="hidden items-center gap-1.5 rounded-full border border-forest/30 bg-white px-4 py-2 text-sm font-semibold text-forest transition hover:border-forest hover:bg-sage sm:inline-flex">
           <span>✏️</span>
           <span>글쓰기</span>
@@ -141,41 +141,20 @@
 
   <main>
     <!-- 히어로 섹션 -->
-    <section class="mx-auto max-w-6xl px-4 pb-8 pt-5 sm:px-6 sm:pb-10 sm:pt-12 lg:pt-14">
-      <div class="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+    <section class="mx-auto max-w-6xl px-4 pb-6 pt-3 sm:px-6 sm:pb-10 sm:pt-10 lg:pt-14">
+      <div class="grid items-center gap-6 lg:grid-cols-12 lg:gap-12">
         <!-- 좌측 텍스트 & CTA -->
         <div class="lg:col-span-6">
-          <div class="inline-flex items-center gap-2 rounded-full bg-sage px-3.5 py-1.5 text-xs font-semibold text-forest">
-            <span class="h-2 w-2 rounded-full bg-forest"></span>
-            <span>반려생활을 함께 나눠요</span>
-          </div>
-          <h1 class="mt-3 text-3xl sm:mt-5 font-bold leading-[1.25] tracking-tight text-ink sm:text-4xl lg:text-[42px]">
+          <h1 class="text-3xl sm:mt-5 font-bold leading-[1.25] tracking-tight text-ink sm:text-4xl lg:text-[42px]">
             구르미와 함께하는<br />
             <span class="text-forest">오늘의 하루</span>
           </h1>
-          <p class="mt-3 max-w-lg text-[15px] leading-relaxed text-muted sm:mt-4 sm:text-lg">
+          <p class="mt-2 max-w-lg text-[15px] leading-relaxed text-muted sm:mt-4 sm:text-lg">
             처음 만난 날부터 매일의 산책까지, 반려생활 이야기와 정보를 편하게 나눠요.
           </p>
 
-          <div class="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
-            <button id="heroQuestionBtn" type="button" class="inline-flex items-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-dark sm:px-6 sm:py-3.5">
-              <span>궁금한 점 질문하기</span>
-              <span aria-hidden="true">→</span>
-            </button>
-            <a href="#community" class="inline-flex items-center gap-2 rounded-full border border-[#E3D4C6] bg-white px-5 py-3 text-sm font-semibold text-ink sm:px-6 sm:py-3.5 transition hover:border-forest hover:text-forest">
-              <span>이야기 둘러보기</span>
-            </a>
-          </div>
 
-          <div class="mt-6 hidden items-center gap-3 text-sm text-muted sm:flex">
-            <div class="flex -space-x-2">
-              <img src="post-sofa.jpg" alt="소파에 앉은 크림 포메라니안" class="h-8 w-8 rounded-full object-cover ring-2 ring-cream" />
-              <img src="post-sit.jpg" alt="행복한 포메라니안" class="h-8 w-8 rounded-full object-cover ring-2 ring-cream" />
-              <img src="banner-walk.jpg" alt="산책하는 크림 포메라니안" class="h-8 w-8 rounded-full object-cover ring-2 ring-cream" />
-            </div>
-            <span>🐶 강아지부터 🐱 고양이까지, 모든 가족을 환영해요</span>
-          </div>
-          <div class="mt-5 rounded-3xl border border-[#E9DCCE] bg-white p-4 shadow-sm sm:mt-7 sm:p-5" aria-label="오늘 하루 루틴 기록">
+          <div class="mt-4 rounded-3xl border border-[#E9DCCE] bg-white p-4 shadow-sm sm:mt-7 sm:p-5" aria-label="오늘 하루 루틴 기록">
             <div class="flex items-center justify-between gap-3"><div><p class="text-sm font-bold text-ink">🐾 오늘 하루 루틴 기록</p><p class="mt-1 text-xs text-muted">한 것만 체크해요. 못 한 날도 괜찮아요.</p></div><span class="shrink-0 rounded-full bg-sage px-3 py-1 text-[11px] font-semibold text-forest">이 기기에만 저장</span></div>
             <div class="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="오늘 반려견 루틴 체크">
               <button type="button" class="routine-btn rounded-2xl border border-[#E9DCCE] bg-cream px-2 py-3 text-xs font-bold" data-routine="walk" aria-pressed="false">🦮<br>산책했어요</button>
@@ -202,38 +181,25 @@
             <p class="mt-2 text-[11px] leading-4 text-muted">진단이 아니에요. 이 기기에만 저장돼요. 걱정이 이어지면 수의사에게 상담해 보세요.</p>
           </div>
 
+          <div class="mt-1 flex items-center justify-center gap-2 text-sm font-semibold">
+            <a href="#community" class="inline-flex min-h-[44px] items-center px-3 py-2 text-muted underline-offset-4 hover:text-forest hover:underline">이야기 둘러보기</a>
+            <button id="heroQuestionBtn" type="button" class="inline-flex min-h-[44px] items-center px-3 py-2 text-forest underline-offset-4 hover:underline">궁금한 점 질문하기</button>
+          </div>
         </div>
 
         <!-- 우측 히어로 일러스트 카드 -->
-        <div class="lg:col-span-6">
+        <div class="hidden lg:block lg:col-span-6">
           <div class="relative mx-auto max-w-xl">
             <div class="overflow-hidden rounded-[28px] border border-[#E9DCCE] bg-sage shadow-md">
               <img src="post-sofa.jpg" alt="소파에 앉아 카메라를 보는 크림 포메라니안 구르미" class="aspect-[4/3] w-full object-cover" style="object-position:center 35%" />
             </div>
 
-            <!-- 좌상단 플로팅 카드 -->
-            <div class="absolute -left-2 top-4 flex items-center gap-2.5 rounded-2xl border border-[#EADFD3] bg-white/95 px-3.5 py-2.5 shadow-md backdrop-blur sm:left-4 sm:top-5">
-              <img src="post-sofa.jpg" alt="오늘의 팁" class="h-10 w-10 rounded-xl object-cover" />
-              <div>
-                <p class="text-[11px] font-semibold text-forest">오늘의 작은 팁</p>
-                <p class="text-xs font-bold text-ink">산책 후 발 닦기 &amp; 보습 🐾</p>
-              </div>
-            </div>
-
-            <!-- 우하단 플로팅 카드 -->
-            <div class="absolute -bottom-3 right-3 flex items-center gap-2.5 rounded-2xl border border-[#EADFD3] bg-white/95 px-3.5 py-2.5 shadow-md backdrop-blur sm:bottom-5 sm:right-5">
-              <img src="banner-walk.jpg" alt="산책 친구" class="h-10 w-10 rounded-xl object-cover" />
-              <div>
-                <p class="text-[11px] font-semibold text-forest">우리 동네 산책 친구</p>
-                <p class="text-xs font-bold text-ink">오늘도 함께 걸어요!</p>
-              </div>
-            </div>
           </div>
         </div>
       </div>
 
-      <!-- 검색 바 & 인기 키워드 -->
-      <div class="mx-auto mt-10 max-w-3xl sm:mt-12">
+      <!-- 검색 바 -->
+      <div class="mx-auto mt-6 max-w-3xl sm:mt-10">
         <form id="searchForm" class="flex items-center gap-2 rounded-full border border-[#E8DCCF] bg-white p-2 shadow-sm transition focus-within:border-forest focus-within:ring-2 focus-within:ring-forest/15">
           <span class="pl-3 text-muted" aria-hidden="true">
             <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
@@ -244,70 +210,31 @@
             검색
           </button>
         </form>
-        <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
-          <span class="font-medium text-muted">인기 키워드:</span>
-          <button type="button" data-keyword="포메라니안" class="quick-tag rounded-full border border-[#E9DCCE] bg-white px-3 py-1.5 font-medium text-ink transition hover:border-forest hover:text-forest">#포메라니안</button>
-          <button type="button" data-keyword="산책" class="quick-tag rounded-full border border-[#E9DCCE] bg-white px-3 py-1.5 font-medium text-ink transition hover:border-forest hover:text-forest">#산책</button>
-          <button type="button" data-keyword="낮잠" class="quick-tag rounded-full border border-[#E9DCCE] bg-white px-3 py-1.5 font-medium text-ink transition hover:border-forest hover:text-forest">#낮잠</button>
-          <button type="button" data-keyword="건강" class="quick-tag rounded-full border border-[#E9DCCE] bg-white px-3 py-1.5 font-medium text-ink transition hover:border-forest hover:text-forest">#건강관리</button>
-          <button type="button" data-keyword="입양" class="quick-tag rounded-full border border-[#E9DCCE] bg-white px-3 py-1.5 font-medium text-ink transition hover:border-forest hover:text-forest">#첫입양</button>
-        </div>
       </div>
     </section>
 
     <!-- 주제별 탐색 섹션 -->
-    <section id="topics" class="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
+    <section id="topics" class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 class="text-2xl font-bold tracking-tight text-ink sm:text-[26px]">무엇이 궁금하신가요?</h2>
-          <p class="mt-1.5 text-sm text-muted">관심 있는 주제부터 편하게 살펴보세요.</p>
+          <h2 class="text-base font-bold tracking-tight text-ink">무엇이 궁금하신가요?</h2>
         </div>
         <button id="viewAllTopicsBtn" type="button" class="text-sm font-semibold text-forest transition hover:underline">
           전체 주제 보기 →
         </button>
       </div>
 
-      <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <button type="button" data-category="건강·영양" class="topic-card group flex items-start gap-4 rounded-2xl border border-[#EADFD3] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-forest hover:shadow-md">
-          <img src="post-sofa.jpg" alt="크림 포메라니안 구르미" class="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-sm transition group-hover:scale-105" loading="lazy">
-          <div>
-            <h3 class="font-bold text-ink group-hover:text-forest">건강 · 영양</h3>
-            <p class="mt-1 text-xs leading-relaxed text-muted">건강하게 먹고 자라기</p>
-          </div>
-        </button>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" data-category="건강·영양" class="topic-card inline-flex min-h-[44px] items-center rounded-full border border-[#EADFD3] bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-forest hover:text-forest">건강·영양</button>
 
-        <button type="button" data-category="훈련·산책" class="topic-card group flex items-start gap-4 rounded-2xl border border-[#EADFD3] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-forest hover:shadow-md">
-          <img src="banner-walk.jpg" alt="산책하는 포메라니안" class="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-sm transition group-hover:scale-105" loading="lazy">
-          <div>
-            <h3 class="font-bold text-ink group-hover:text-forest">훈련 · 산책</h3>
-            <p class="mt-1 text-xs leading-relaxed text-muted">함께 배우는 좋은 습관</p>
-          </div>
-        </button>
+        <button type="button" data-category="훈련·산책" class="topic-card inline-flex min-h-[44px] items-center rounded-full border border-[#EADFD3] bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-forest hover:text-forest">훈련·산책</button>
 
-        <button type="button" data-category="일상·놀이" class="topic-card group flex items-start gap-4 rounded-2xl border border-[#EADFD3] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-forest hover:shadow-md">
-          <img src="post-sit.jpg" alt="공원에 앉은 크림 포메라니안" class="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-sm transition group-hover:scale-105" loading="lazy">
-          <div>
-            <h3 class="font-bold text-ink group-hover:text-forest">일상 · 놀이</h3>
-            <p class="mt-1 text-xs leading-relaxed text-muted">소소하고 즐거운 하루</p>
-          </div>
-        </button>
+        <button type="button" data-category="일상·놀이" class="topic-card inline-flex min-h-[44px] items-center rounded-full border border-[#EADFD3] bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-forest hover:text-forest">일상·놀이</button>
 
-        <button type="button" data-category="입양·생활팁" class="topic-card group flex items-start gap-4 rounded-2xl border border-[#EADFD3] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-forest hover:shadow-md">
-          <img src="post-room.jpg" alt="집에서 쉬는 포메라니안" class="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-sm transition group-hover:scale-105" loading="lazy">
-          <div>
-            <h3 class="font-bold text-ink group-hover:text-forest">입양 · 생활팁</h3>
-            <p class="mt-1 text-xs leading-relaxed text-muted">처음이라면 여기부터</p>
-          </div>
-        </button>
+        <button type="button" data-category="입양·생활팁" class="topic-card inline-flex min-h-[44px] items-center rounded-full border border-[#EADFD3] bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-forest hover:text-forest">입양·생활팁</button>
 
-        <button type="button" data-category="질문·고민" class="topic-card group flex items-start gap-4 rounded-2xl border border-[#EADFD3] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-forest hover:shadow-md">
-          <img src="post-room.jpg" alt="집에서 쉬는 크림 포메라니안" style="object-position:center 20%" class="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-sm transition group-hover:scale-105" loading="lazy">
-          <div><h3 class="font-bold text-ink group-hover:text-forest">질문 · 고민</h3><p class="mt-1 text-xs leading-relaxed text-muted">혼자 고민하지 말고 물어보기</p></div>
-        </button>
-        <button type="button" data-keyword="견종별" class="quick-tag group flex items-start gap-4 rounded-2xl border border-[#EADFD3] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-forest hover:shadow-md">
-          <img src="banner-walk.jpg" alt="산책하는 크림 포메라니안" style="object-position:78% center" class="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-sm transition group-hover:scale-105" loading="lazy">
-          <div><h3 class="font-bold text-ink group-hover:text-forest">견종별 케어</h3><p class="mt-1 text-xs leading-relaxed text-muted">포메·말티즈·푸들·비숑 등 8종 기본 돌봄</p></div>
-        </button>
+        <button type="button" data-category="질문·고민" class="topic-card inline-flex min-h-[44px] items-center rounded-full border border-[#EADFD3] bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-forest hover:text-forest">질문·고민</button>
+        <button type="button" data-keyword="견종별" class="quick-tag inline-flex min-h-[44px] items-center rounded-full border border-[#EADFD3] bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-forest hover:text-forest">견종별 케어</button>
       </div>
     </section>
 
@@ -422,12 +349,6 @@
       </div>
     </div>
   </footer>
-
-  <!-- 우측 하단 모바일/빠른 글쓰기 플로팅 버튼 -->
-  <button id="fabWriteBtn" type="button" title="새 이야기 쓰기" class="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-30 flex items-center gap-2 rounded-full bg-forest px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-105 hover:bg-forest-dark">
-    <img src="post-room.jpg" alt="구르미" class="h-7 w-7 rounded-full object-cover ring-2 ring-white" />
-    <span>이야기 쓰기</span>
-  </button>
 
   <!-- 글쓰기 모달 -->
   <div id="writeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
