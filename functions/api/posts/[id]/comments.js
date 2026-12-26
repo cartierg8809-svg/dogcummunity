@@ -1,5 +1,5 @@
 import { currentUser, isCrossOrigin, isAdminUser } from "../../../_lib/auth.js";
-import { ensureSchema, consumeContentRateLimit, createReport, createContentIpRateLimitKey } from "../../../_lib/schema.js";
+import { ensureSchema, consumeContentRateLimit, createReport, createContentIpRateLimitKey, cleanupExpiredContentRateLimits } from "../../../_lib/schema.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 export async function onRequest({request,env,params}){
  await ensureSchema(env);
@@ -24,6 +24,7 @@ export async function onRequest({request,env,params}){
    const result=await createReport(env,{userId:user.id,targetId:commentId,targetColumn:"comment_id",action:"comment_report",reason:detail?reason+" — "+detail:reason});
    if(result.already)return json({ok:true,already:true});
    if(result.limited)return json({error:"신고가 너무 잦아요. 잠시 후 다시 시도해 주세요."},429);
+   await cleanupExpiredContentRateLimits(env);
    return json({ok:true},201);
   }
   const body=String(b.body||"").trim();if(body.length<1||body.length>1500)return json({error:"댓글은 1~1500자로 입력해 주세요."},400);
@@ -35,6 +36,7 @@ export async function onRequest({request,env,params}){
    const ipRate=await consumeContentRateLimit(env,ipKey,"comment_create_ip",40,300);
    if(!ipRate.allowed)return json({error:"이 네트워크에서 댓글 작성 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.",retryAfterSeconds:ipRate.retryAfterSeconds},429);
   }
+  await cleanupExpiredContentRateLimits(env);
   const commentId=crypto.randomUUID();await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body) VALUES(?,?,?,?)").bind(commentId,postId,user.id,body).run();
   return json({ok:true,id:commentId},201);
  }

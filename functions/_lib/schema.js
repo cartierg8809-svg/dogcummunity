@@ -72,6 +72,14 @@ export function ensureSchema(env) {
           console.error(`[schema] 신고 중복 방지 인덱스 생성 실패: ${name}`, error);
         }
       }
+      // 도배 제한 만료 정리용 인덱스. 실패해도 앱 요청은 계속합니다.
+      try {
+        await env.DB.prepare(
+          "CREATE INDEX IF NOT EXISTS idx_content_rate_limits_window_start ON content_rate_limits(window_start)"
+        ).run();
+      } catch (error) {
+        console.error("[schema] 도배 제한 만료 인덱스 생성 실패", error);
+      }
       // 인증 시도 제한 만료 정리용 인덱스. 실패해도 앱 요청은 계속합니다.
       try {
         await env.DB.prepare(
@@ -185,5 +193,26 @@ export async function createContentIpRateLimitKey(env, ip) {
   } catch {
     warnContentIpSecret();
     return null;
+  }
+}
+
+// 도배 제한 만료 기록을 요청 처리 과정에서 최대 100행씩 정리합니다.
+// 임계값은 가장 긴 제한 창(신고 3600초)의 2배라 활성 제한을 조기 초기화하지 않습니다.
+// 정리가 실패해도 본 요청은 막지 않습니다.
+const CONTENT_RATE_LIMIT_MAX_WINDOW_SECONDS = 3600;
+export async function cleanupExpiredContentRateLimits(env) {
+  const cutoff = Math.floor(Date.now() / 1000) - CONTENT_RATE_LIMIT_MAX_WINDOW_SECONDS * 2;
+  try {
+    await env.DB.prepare(`
+      DELETE FROM content_rate_limits
+      WHERE (user_id, action) IN (
+        SELECT user_id, action FROM content_rate_limits
+        WHERE window_start <= ?
+        ORDER BY window_start ASC
+        LIMIT 100
+      )
+    `).bind(cutoff).run();
+  } catch {
+    console.warn("[content-rate-limit] expired record cleanup failed");
   }
 }

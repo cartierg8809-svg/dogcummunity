@@ -1,5 +1,5 @@
 import { currentUser, isCrossOrigin } from "../_lib/auth.js";
-import { ensureSchema, deleteImageRow, consumeContentRateLimit, createContentIpRateLimitKey } from "../_lib/schema.js";
+import { ensureSchema, deleteImageRow, consumeContentRateLimit, createContentIpRateLimitKey, cleanupExpiredContentRateLimits } from "../_lib/schema.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 const categories=["질문·고민","건강·영양","훈련·산책","일상·놀이","미용·용품","입양·생활팁","기타"];
 export async function onRequest({request,env}) {
@@ -30,6 +30,7 @@ export async function onRequest({request,env}) {
       const ipRate = await consumeContentRateLimit(env, ipKey, "post_create_ip", 20, 600);
       if (!ipRate.allowed) return json({error:"이 네트워크에서 게시글 작성 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.",retryAfterSeconds:ipRate.retryAfterSeconds},429);
     }
+    await cleanupExpiredContentRateLimits(env);
     const imageId=b.imageId?String(b.imageId):null;
     if(imageId){
       const img=await env.DB.prepare("SELECT id FROM post_images WHERE id=? AND user_id=? AND post_id IS NULL").bind(imageId,user.id).first();

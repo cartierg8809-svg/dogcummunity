@@ -162,6 +162,7 @@ async function handleAuthRequest({ request, env, params }) {
       env.DB.prepare("DELETE FROM posts WHERE user_id=?").bind(me.id),
       env.DB.prepare("DELETE FROM pets WHERE user_id=?").bind(me.id),
       env.DB.prepare("DELETE FROM member_profiles WHERE user_id=?").bind(me.id),
+      env.DB.prepare("DELETE FROM content_rate_limits WHERE user_id=?").bind(me.id),
       env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(me.id),
       env.DB.prepare("DELETE FROM users WHERE id=?").bind(me.id)
     ]);
