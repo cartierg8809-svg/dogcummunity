@@ -215,13 +215,34 @@ async function handleAuthRequest({ request, env, params }) {
       const newPassword = String(b.password || "");
       if (!/^[0-9a-f]{64}$/.test(token) || newPassword.length < 10 || newPassword.length > 128)
         return json({error:"링크가 만료됐거나 비밀번호가 올바르지 않아요. 다시 요청해 주세요."},400);
-      const row = await env.DB.prepare("SELECT user_id,expires_at,used_at FROM password_resets WHERE token_hash=?").bind(await sha256(token)).first();
-      if (!row || row.used_at || row.expires_at <= Math.floor(Date.now()/1000))
+      // 토큰 제출 자체에도 시도 제한을 둡니다(IP 시간당 5회, 계정 시간당 5회).
+      // IP 제한을 토큰 조회보다 먼저 적용해 무차별 대입을 막고,
+      // 계정 제한은 토큰이 계정과 연결된 경우에만 적용합니다.
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const ipHashes = await prepareRateLimitHashes(env, ["reset-submit-ip:" + ip]);
+      if (!ipHashes) return json({error:"잠시 후 다시 시도해 주세요."},503);
+      if (await rateLimited(env, ipHashes[0], 5, 3600))
+        return json({error:"시도가 너무 많아요. 한 시간 뒤에 다시 시도해 주세요."},429);
+      const tokenHash = await sha256(token);
+      const row = await env.DB.prepare("SELECT user_id FROM password_resets WHERE token_hash=?").bind(tokenHash).first();
+      if (row) {
+        const accountHashes = await prepareRateLimitHashes(env, ["reset-submit-account:" + row.user_id]);
+        if (!accountHashes) return json({error:"잠시 후 다시 시도해 주세요."},503);
+        if (await rateLimited(env, accountHashes[0], 5, 3600))
+          return json({error:"시도가 너무 많아요. 한 시간 뒤에 다시 시도해 주세요."},429);
+      }
+      // 토큰 사용 처리를 조건부 원자 업데이트로 먼저 확정합니다.
+      // 같은 토큰을 동시에 제출해도 한 번만 성공하고, 나머지는 만료/사용 응답을 받습니다.
+      const now = Math.floor(Date.now()/1000);
+      const claimed = await env.DB.prepare(
+        "UPDATE password_resets SET used_at=? WHERE token_hash=? AND used_at IS NULL AND expires_at>? RETURNING user_id"
+      ).bind(now, tokenHash, now).first();
+      if (!claimed)
         return json({error:"링크가 만료됐거나 이미 사용됐어요. 비밀번호 찾기를 다시 요청해 주세요."},400);
       await env.DB.batch([
-        env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(await hashPassword(newPassword), row.user_id),
-        env.DB.prepare("UPDATE password_resets SET used_at=? WHERE user_id=? AND used_at IS NULL").bind(Math.floor(Date.now()/1000), row.user_id),
-        env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(row.user_id)
+        env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(await hashPassword(newPassword), claimed.user_id),
+        env.DB.prepare("UPDATE password_resets SET used_at=? WHERE user_id=? AND used_at IS NULL").bind(now, claimed.user_id),
+        env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(claimed.user_id)
       ]);
       return json({ok:true});
     }
