@@ -1,4 +1,4 @@
-import { currentUser, isCrossOrigin } from "../_lib/auth.js";
+import { currentUser, isCrossOrigin, isAdminUser } from "../_lib/auth.js";
 import { ensureSchema, deleteImageRow, consumeContentRateLimit, createContentIpRateLimitKey, cleanupExpiredContentRateLimits } from "../_lib/schema.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 const categories=["질문·고민","건강·영양","훈련·산책","일상·놀이","미용·용품","입양·생활팁","기타"];
@@ -8,8 +8,9 @@ export async function onRequest({request,env}) {
   if(request.method==="GET"){
     const url=new URL(request.url), q=(url.searchParams.get("q")||"").trim().slice(0,80), category=url.searchParams.get("category");
     const me=await currentUser(request,env);
-    let sql="SELECT p.id,p.user_id,p.category,p.title,p.body,p.image_id,p.created_at,u.display_name,(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) comment_count,(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) reaction_count FROM posts p JOIN users u ON u.id=p.user_id";
+    let sql="SELECT p.id,p.user_id,p.category,p.title,p.body,p.image_id,p.created_at,u.display_name,(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.hidden_at IS NULL) comment_count,(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) reaction_count FROM posts p JOIN users u ON u.id=p.user_id";
     const clauses=[], binds=[];
+    if(!isAdminUser(me,env))clauses.push("p.hidden_at IS NULL");
     if(q){clauses.push("(p.title LIKE ? OR p.body LIKE ?)");binds.push(`%${q}%`,`%${q}%`);}
     if(category && categories.includes(category)){clauses.push("p.category=?");binds.push(category);}
     if(clauses.length)sql+=" WHERE "+clauses.join(" AND ");
@@ -45,7 +46,8 @@ export async function onRequest({request,env}) {
   if(request.method==="PATCH"||request.method==="DELETE"){
     let b={};try{b=await request.json()}catch{}
     const id=String(b.id||new URL(request.url).searchParams.get("id")||"");
-    const post=await env.DB.prepare("SELECT id,user_id,image_id FROM posts WHERE id=?").bind(id).first();
+    const post=await env.DB.prepare("SELECT id,user_id,image_id,hidden_at FROM posts WHERE id=?").bind(id).first();
+    if(post&&post.hidden_at&&request.method==="PATCH")return json({error:"숨김 처리된 글은 수정할 수 없어요."},409);
     if(!post)return json({error:"글을 찾을 수 없어요."},404);
     if(post.user_id!==user.id)return json({error:"내 글만 수정·삭제할 수 있어요."},403);
     if(request.method==="DELETE"){

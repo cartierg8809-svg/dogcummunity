@@ -1,4 +1,4 @@
-import { currentUser, isCrossOrigin } from "../../_lib/auth.js";
+import { currentUser, isCrossOrigin, isAdminUser } from "../../_lib/auth.js";
 import { ensureSchema, deleteImageRow } from "../../_lib/schema.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
@@ -26,6 +26,15 @@ export async function onRequest({ request, env, params }) {
   }
   if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "Method not allowed" }, 405);
 
+  // 숨김(임시조치) 글의 사진은 관리자만 볼 수 있습니다.
+  if (image.post_id) {
+    const post = await env.DB.prepare("SELECT hidden_at FROM posts WHERE id=?").bind(image.post_id).first();
+    if (!post) return json({ error: "사진을 찾을 수 없어요." }, 404);
+    if (post.hidden_at) {
+      const user = await currentUser(request, env);
+      if (!isAdminUser(user, env)) return json({ error: "사진을 찾을 수 없어요." }, 404);
+    }
+  }
   // 글에 붙은 사진은 공개, 아직 붙지 않은 임시 사진은 본인만 볼 수 있습니다.
   if (!image.post_id) {
     const user = await currentUser(request, env);
@@ -51,7 +60,7 @@ export async function onRequest({ request, env, params }) {
       "Content-Length": String(image.size),
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
-      "Cache-Control": image.post_id ? "public, max-age=31536000, immutable" : "private, no-store"
+      "Cache-Control": "private, no-store"
     }
   });
 }

@@ -60,6 +60,10 @@ export function ensureSchema(env) {
         )`)
       ]);
       await ensureColumn(env.DB, "reports", "comment_id", "TEXT");
+      await ensureColumn(env.DB, "reports", "status", "TEXT");
+      await ensureColumn(env.DB, "reports", "processed_at", "TEXT");
+      await ensureColumn(env.DB, "posts", "hidden_at", "TEXT");
+      await ensureColumn(env.DB, "comments", "hidden_at", "TEXT");
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_reports_comment ON reports(comment_id)").run();
       // 신고 중복 방지 부분 유니크 인덱스. 기존 중복 행이 있으면 생성만 실패시키고
       // 앱 요청은 계속 진행합니다(중복 차단은 createReport의 NOT EXISTS가 맡음).

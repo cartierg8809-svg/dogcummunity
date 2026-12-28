@@ -7,8 +7,10 @@ export async function onRequest({request,env,params}){
  const postId=String(params.id||"");
  if(request.method==="GET"){
   const me=await currentUser(request,env);
-  const rows=await env.DB.prepare("SELECT c.id,c.body,c.created_at,c.user_id,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.created_at ASC LIMIT 100").bind(postId).all();
   const admin=isAdminUser(me,env);
+  const post=await env.DB.prepare("SELECT hidden_at FROM posts WHERE id=?").bind(postId).first();
+  if(!post||(post.hidden_at&&!admin))return json({error:"게시글을 찾을 수 없습니다."},404);
+  const rows=await env.DB.prepare("SELECT c.id,c.body,c.created_at,c.user_id,c.hidden_at,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=?"+(admin?"":" AND c.hidden_at IS NULL")+" ORDER BY c.created_at ASC LIMIT 100").bind(postId).all();
   return json({comments:(rows.results||[]).map(({user_id,...c})=>({...c,is_mine:!!me&&user_id===me.id,can_delete:!!me&&(user_id===me.id||admin),can_report:!!me&&user_id!==me.id&&!admin}))});
  }
  if(request.method==="POST"){
@@ -18,8 +20,8 @@ export async function onRequest({request,env,params}){
    const commentId=String(b.commentId||"");
    const reason=["광고·홍보","비방·혐오","개인정보 노출","의료 단정·위험 정보","기타"].includes(String(b.reason||""))?String(b.reason):"기타";
    const detail=String(b.detail||"").trim().slice(0,500);
-   const comment=await env.DB.prepare("SELECT id,user_id FROM comments WHERE id=? AND post_id=?").bind(commentId,postId).first();
-   if(!comment)return json({error:"댓글을 찾을 수 없습니다."},404);
+   const comment=await env.DB.prepare("SELECT id,user_id,hidden_at FROM comments WHERE id=? AND post_id=?").bind(commentId,postId).first();
+   if(!comment||comment.hidden_at)return json({error:"댓글을 찾을 수 없습니다."},404);
    if(comment.user_id===user.id)return json({error:"내 댓글은 신고할 수 없어요."},400);
    const result=await createReport(env,{userId:user.id,targetId:commentId,targetColumn:"comment_id",action:"comment_report",reason:detail?reason+" — "+detail:reason});
    if(result.already)return json({ok:true,already:true});
@@ -28,7 +30,7 @@ export async function onRequest({request,env,params}){
    return json({ok:true},201);
   }
   const body=String(b.body||"").trim();if(body.length<1||body.length>1500)return json({error:"댓글은 1~1500자로 입력해 주세요."},400);
-  const post=await env.DB.prepare("SELECT id FROM posts WHERE id=?").bind(postId).first();if(!post)return json({error:"게시글을 찾을 수 없습니다."},404);
+  const post=await env.DB.prepare("SELECT id,hidden_at FROM posts WHERE id=?").bind(postId).first();if(!post||post.hidden_at)return json({error:"게시글을 찾을 수 없습니다."},404);
   const rate=await consumeContentRateLimit(env,user.id,"comment_create",8,300);
   if(!rate.allowed)return json({error:"댓글 작성이 너무 잦아요. 잠시 후 다시 시도해 주세요.",retryAfterSeconds:rate.retryAfterSeconds},429);
   const ipKey=await createContentIpRateLimitKey(env,request.headers.get("CF-Connecting-IP"));

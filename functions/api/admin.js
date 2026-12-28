@@ -40,7 +40,7 @@ export async function onRequest({ request, env }) {
     env.DB.prepare("SELECT COALESCE(occupation,'미입력') label, COUNT(*) count FROM member_profiles WHERE demographics_consent=1 GROUP BY occupation ORDER BY count DESC").all(),
     env.DB.prepare("SELECT COALESCE(region,'미입력') label, COUNT(*) count FROM member_profiles WHERE demographics_consent=1 GROUP BY region ORDER BY count DESC LIMIT 15").all(),
     env.DB.prepare("SELECT species, COUNT(*) count FROM pets GROUP BY species ORDER BY count DESC").all(),
-    env.DB.prepare("SELECT COUNT(*) count FROM reports").first()
+    env.DB.prepare("SELECT COUNT(*) count FROM reports WHERE status IS NULL").first()
   ]);
 
   const where = q ? "WHERE u.display_name LIKE ? OR u.email LIKE ?" : "";
@@ -61,11 +61,11 @@ export async function onRequest({ request, env }) {
     : { count: totals.members };
 
   const postWhere = postQ ? "WHERE p.title LIKE ? OR p.body LIKE ? OR u.display_name LIKE ?" : "";
-  const postSql = `SELECT p.id, p.category, p.title, p.created_at,
+  const postSql = `SELECT p.id, p.category, p.title, p.created_at, p.hidden_at,
     u.display_name AS author_name, u.email AS author_email,
     (SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) comment_count,
     (SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) reaction_count,
-    (SELECT COUNT(*) FROM reports rp WHERE rp.post_id=p.id) report_count
+    (SELECT COUNT(*) FROM reports rp WHERE rp.post_id=p.id AND rp.status IS NULL) report_count
     FROM posts p JOIN users u ON u.id=p.user_id
     ${postWhere} ORDER BY p.created_at DESC LIMIT 100`;
   const postStmt = env.DB.prepare(postSql);
@@ -74,13 +74,14 @@ export async function onRequest({ request, env }) {
     : await postStmt.all();
 
   const recentReports = await env.DB.prepare(`SELECT r.id, r.reason, r.created_at, r.post_id, r.comment_id,
-    p.title AS post_title, c.body AS comment_body,
+    p.title AS post_title, p.hidden_at AS post_hidden_at, c.body AS comment_body, c.hidden_at AS comment_hidden_at,
     CASE WHEN r.comment_id IS NOT NULL THEN 'comment' ELSE 'post' END AS target_type,
     reporter.display_name AS reporter_name
     FROM reports r
     LEFT JOIN posts p ON p.id=r.post_id
     LEFT JOIN comments c ON c.id=r.comment_id
     JOIN users reporter ON reporter.id=r.reporter_id
+    WHERE r.status IS NULL
     ORDER BY r.created_at DESC LIMIT 50`).all();
 
   return json({
@@ -137,8 +138,29 @@ async function handleAction({ request, env }) {
   }
 
   if (action === "dismiss_report") {
-    await env.DB.prepare("DELETE FROM reports WHERE id=?").bind(id).run();
-    return json({ ok: true, action });
+    const upd = await env.DB.prepare(
+      "UPDATE reports SET status='dismissed', processed_at=CURRENT_TIMESTAMP WHERE id=? AND status IS NULL"
+    ).bind(id).run();
+    if (upd.meta?.changes) return json({ ok: true, action });
+    const existing = await env.DB.prepare("SELECT status FROM reports WHERE id=?").bind(id).first();
+    if (!existing) return json({ error: "신고를 찾을 수 없습니다." }, 404);
+    return json({ error: "이미 처리된 신고입니다." }, 409);
+  }
+
+  if (["hide_post","unhide_post","hide_comment","unhide_comment"].includes(action)) {
+    const isPost = action.endsWith("_post");
+    const hide = action.startsWith("hide_");
+    const table = isPost ? "posts" : "comments";
+    const label = isPost ? "게시글" : "댓글";
+    const upd = await env.DB.prepare(
+      hide
+        ? `UPDATE ${table} SET hidden_at=CURRENT_TIMESTAMP WHERE id=? AND hidden_at IS NULL`
+        : `UPDATE ${table} SET hidden_at=NULL WHERE id=? AND hidden_at IS NOT NULL`
+    ).bind(id).run();
+    if (upd.meta?.changes) return json({ ok: true, action });
+    const existing = await env.DB.prepare(`SELECT hidden_at FROM ${table} WHERE id=?`).bind(id).first();
+    if (!existing) return json({ error: `${label}을 찾을 수 없습니다.` }, 404);
+    return json({ error: hide ? `이미 숨김 처리된 ${label}입니다.` : `숨김 상태가 아닌 ${label}입니다.` }, 409);
   }
 
   return json({ error: "지원하지 않는 관리자 작업입니다." }, 400);
