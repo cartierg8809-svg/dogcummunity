@@ -251,16 +251,15 @@
       authBtn.textContent = '로그인';
       authBtn.title = '';
     }
-    const adminLink = document.getElementById('adminLink');
-    if (adminLink) {
-      adminLink.classList.toggle('hidden', !isAdmin);
-      adminLink.classList.toggle('inline-flex', isAdmin);
-    }
-    const mobileAdminLink = document.getElementById('mobileAdminLink');
-    if (mobileAdminLink) {
-      mobileAdminLink.classList.toggle('hidden', !isAdmin);
-      mobileAdminLink.classList.toggle('flex', isAdmin);
-    }
+    // 관리자 링크는 관리자 확인 후에만 DOM에 만듭니다(일반 방문자 화면·소스에 노출 최소화).
+    [['adminLinkSlot','adminLink','inline-flex items-center gap-1.5 rounded-full border border-forest/30 bg-sage px-3 py-2 text-sm font-semibold text-forest','⚙️ 관리자'],
+     ['mobileAdminLinkSlot','mobileAdminLink','flex items-center justify-center gap-1.5 rounded-full border border-forest/30 bg-white px-4 py-2.5 text-sm font-semibold text-forest','⚙️ 관리자 대시보드']].forEach(([slotId,id,cls,label])=>{
+      const slot=document.getElementById(slotId); if(!slot) return;
+      slot.textContent='';
+      if(!isAdmin) return;
+      const a=document.createElement('a'); a.id=id; a.href='/admin.html'; a.className=cls; a.textContent=label; a.title='관리자 대시보드';
+      slot.appendChild(a);
+    });
   }
 
   function escapeHtml(str) {
@@ -342,12 +341,12 @@
       card.className = 'group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-sage-border bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-forest/50 hover:shadow-md';
       card.dataset.id = post.id;
 
-      const tagsHtml = (post.tags || []).slice(0, 3).map((t) => `<span class="rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
+      const tagsHtml = (post.tags || []).slice(0, 3).map((t) => `<span class="rounded-full bg-cream px-2.5 py-0.5 text-xs font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
       const imageHtml = post.image
         ? `<div class="h-48 w-full overflow-hidden bg-sage"><img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.title)}" loading="lazy" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" /></div>`
         : '';
       const sampleBadge = post.isSample
-        ? '<span class="rounded-full bg-[#F3E6DB] px-2 py-0.5 text-[10px] font-semibold text-forest">안내</span>'
+        ? '<span class="rounded-full bg-[#F3E6DB] px-2 py-0.5 text-xs font-semibold text-forest">안내</span>'
         : '';
 
       card.innerHTML = `
@@ -355,10 +354,10 @@
         <div class="flex flex-1 flex-col p-5">
           <div class="flex items-center justify-between gap-2">
             <span class="flex items-center gap-1.5">
-              <span class="rounded-full bg-sage px-2.5 py-0.5 text-[11px] font-semibold text-forest">${escapeHtml(post.category)}</span>
+              <span class="rounded-full bg-sage px-2.5 py-0.5 text-xs font-semibold text-forest">${escapeHtml(post.category)}</span>
               ${sampleBadge}
             </span>
-            <span class="text-[11px] text-muted">${escapeHtml(post.date)}</span>
+            <span class="text-xs text-muted">${escapeHtml(post.date)}</span>
           </div>
           <h3 class="mt-2.5 line-clamp-2 text-base font-bold leading-snug text-ink group-hover:text-forest">${escapeHtml(post.title)}</h3>
           <p class="mt-2 line-clamp-3 flex-1 text-xs leading-relaxed text-muted">${escapeHtml(post.content)}</p>
@@ -1180,8 +1179,13 @@
   var today=new Date(); var key=dayKey(today); var state=load(today);
   var lastNoticeKey=null;
   var labels={appetite:'식욕이',energy:'활력이',stool:'배변이',vomit:'구토가'}; var condKeys=['appetite','energy','stool'];
+  var detailOptions={appetite:['조금 남김','반 이상 남김','안 먹음'],stool:['무름','설사','안 쌈','색 이상'],vomit:['1회','2회 이상','거품','사료'],energy:['적음','축 처짐']};
+  var concernDetails={appetite:['안 먹음'],stool:['설사','색 이상'],vomit:['2회 이상'],energy:['축 처짐']};
+  var activeCond=null;
+  function detailText(s,k){return s[k+'Detail']?('('+s[k+'Detail']+')'):'';}
+  function hasConcern(s){return Object.keys(concernDetails).some(function(k){return s[k]==='diff'&&concernDetails[k].indexOf(s[k+'Detail'])>=0;});}
   function hasRecord(s){return ['walk','meal','water'].some(function(k){return !!s[k]})||Object.keys(labels).some(function(k){return s[k]==='same'||s[k]==='diff'})||!!(s.memo&&String(s.memo).trim());}
-  function save(){try{Object.keys(state).forEach(function(k){if(!state[k])delete state[k]});if(!state.walk)delete state.walkMin;if(hasRecord(state))localStorage.setItem(key,JSON.stringify(state));else localStorage.removeItem(key);}catch(e){}}
+  function save(){try{Object.keys(labels).forEach(function(k){if(state[k]!=='diff')delete state[k+'Detail'];});Object.keys(state).forEach(function(k){if(!state[k])delete state[k]});if(!state.walk)delete state.walkMin;if(hasRecord(state))localStorage.setItem(key,JSON.stringify(state));else localStorage.removeItem(key);}catch(e){}}
   function render(){
     document.querySelectorAll('.routine-btn').forEach(function(b){
       var on=!!state[b.dataset.routine];
@@ -1196,6 +1200,14 @@
       b.setAttribute('aria-pressed', on?'true':'false');
       b.style.background=on?'#FDF0E4':''; b.style.borderColor=on?'#D9A05B':'';
     });
+    var dr=document.getElementById('condDetailRow');
+    if(dr){
+      if(activeCond && state[activeCond]==='diff'){
+        dr.classList.remove('hidden');
+        dr.innerHTML='<p class="text-xs font-bold text-ink">'+labels[activeCond].replace(/이$|가$/,'')+' 어떻게 달랐나요? <span class="font-medium text-muted">(선택)</span></p><div class="mt-2 flex flex-wrap gap-2">'+detailOptions[activeCond].map(function(v){var on=state[activeCond+'Detail']===v;return '<button type="button" class="cond-detail-btn rounded-full border px-3 py-2 text-xs font-bold" data-detail="'+v+'" aria-pressed="'+on+'" style="background:'+(on?'#FDF0E4':'#fff')+';border-color:'+(on?'#D9A05B':'#E9DCCE')+'">'+v+'</button>';}).join('')+'</div>';
+        dr.querySelectorAll('.cond-detail-btn').forEach(function(b){b.addEventListener('click',function(){if(state[activeCond+'Detail']===b.dataset.detail)delete state[activeCond+'Detail'];else state[activeCond+'Detail']=b.dataset.detail;save();render();});});
+      } else { dr.classList.add('hidden'); dr.innerHTML=''; }
+    }
     var wm=document.getElementById('walkMinRow');
     if(wm){wm.classList.toggle('hidden',!state.walk);wm.classList.toggle('flex',!!state.walk);}
     document.querySelectorAll('.walkmin-btn').forEach(function(b){
@@ -1220,12 +1232,13 @@
       else if(diffDays>=3) notices.push('최근 7일 중 '+diffDays+'일, '+labels[k]+' 평소와 달랐어요.');
     });
     var todayDiff=Object.keys(labels).filter(function(k){return state[k]==='diff'});
-    if(todayDiff.length>=2 && !notices.length) notices.push('오늘은 '+todayDiff.map(function(k){return labels[k]}).join('·')+' 평소와 달라요. 하루 더 지켜봐 주세요.');
+    if(todayDiff.length>=2 && !notices.length) notices.push('오늘은 '+todayDiff.map(function(k){return labels[k]+detailText(state,k)}).join('·')+' 평소와 달라요.');
+    if(hasConcern(state)) notices.push('우려되는 모습이 기록됐어요. 진단이 아니니, 미루지 말고 수의사에게 상담해 보세요.');
     var w=document.getElementById('routineWeek');
     if(w){
       var dots=days.map(function(s){var diff=Object.keys(labels).some(function(k){return s[k]==='diff'});return diff?'🟠':(hasRecord(s)?'🟢':'⚪')}).join(' ');
-      var html='<b class="text-ink">최근 7일</b> · 기록한 날 '+recorded+'일<br><span aria-label="최근 7일 상태">'+dots+'</span> <span class="text-[11px]">🟢 기록 · 🟠 평소와 다름</span><br>🦮 산책 '+counts.walk+'일 · 🍚 밥 '+counts.meal+'일 · 💧 물 '+counts.water+'일';
-      if(notices.length) html+='<br><span class="font-semibold text-[#9A6B2F]">🌿 '+notices.join(' ')+' 기록만으로 판단할 수는 없으니, 걱정되면 수의사에게 상담해 보세요.</span>';
+      var html='<b class="text-ink">최근 7일</b> · 기록한 날 '+recorded+'일<br><span aria-label="최근 7일 상태">'+dots+'</span> <span class="text-xs">🟢 기록 · 🟠 평소와 다름</span><br>🦮 산책 '+counts.walk+'일 · 🍚 밥 '+counts.meal+'일 · 💧 물 '+counts.water+'일';
+      if(notices.length) html+='<br><span class="font-semibold text-[#9A6B2F]">🌿 '+notices.join(' ')+' 이 기록은 진단이 아니에요. 우려 징후가 있거나 이어지면 수의사에게 상담해 보세요.</span>';
       else if(recorded>=3) html+='<br>평소와 크게 다른 모습은 없어요.';
       else html+='<br>며칠 기록하면 변화를 알아차리기 쉬워요.';
       w.innerHTML=html;
@@ -1249,13 +1262,13 @@
         var dot=date>today.getDate()?'·':(diff?'🟠':(has?'🟢':'⚪'));
         var status=date>today.getDate()?'아직 오지 않은 날':(diff?'평소와 다름 기록':(has?'기록 있음':'기록 없음'));
         var ring=date===today.getDate()?' outline:2px solid #4A7C59; outline-offset:1px; border-radius:9999px;':'';
-        cells+='<span role="img" aria-label="'+(month+1)+'월 '+date+'일 '+status+'" title="'+(month+1)+'월 '+date+'일 · '+status+'" style="display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15;'+ring+'"><span aria-hidden="true">'+dot+'</span><span aria-hidden="true" style="font-size:9px">'+date+'</span></span>';
+        cells+='<span role="img" aria-label="'+(month+1)+'월 '+date+'일 '+status+'" title="'+(month+1)+'월 '+date+'일 · '+status+'" style="display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15;'+ring+'"><span aria-hidden="true">'+dot+'</span><span aria-hidden="true" style="font-size:12px">'+date+'</span></span>';
       }
       monthEl.innerHTML='<b class="text-ink">'+year+'년 '+(month+1)+'월 기록</b> · 기록한 날 '+mRecorded+'일'
-        +'<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:10px;margin-top:6px"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>'
+        +'<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;margin-top:6px"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>'
         +'<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px 2px;text-align:center;margin-top:2px">'+cells+'</div>'
-        +'<div class="mt-2"><span class="text-[11px]">🟢 기록 · 🟠 평소와 다름 · ⚪ 기록 없음</span><br>🦮 산책 '+mCounts.walk+'일 · 🍚 밥 '+mCounts.meal+'일 · 💧 물 '+mCounts.water+'일'+(mDiff?' · 평소와 달랐던 날 '+mDiff+'일':'')+'</div>'
-        +'<p class="mt-1 text-[11px] leading-4">점수는 없어요. 이 기기 기록이며 진단이 아니에요.</p>';
+        +'<div class="mt-2"><span class="text-xs">🟢 기록 · 🟠 평소와 다름 · ⚪ 기록 없음</span><br>🦮 산책 '+mCounts.walk+'일 · 🍚 밥 '+mCounts.meal+'일 · 💧 물 '+mCounts.water+'일'+(mDiff?' · 평소와 달랐던 날 '+mDiff+'일':'')+'</div>'
+        +'<p class="mt-1 text-xs leading-4">점수는 없어요. 이 기기 기록이며 진단이 아니에요.</p>';
     }
   }
   document.querySelectorAll('.routine-btn').forEach(function(b){
@@ -1264,14 +1277,14 @@
   var allBtn=document.getElementById('condAllSame');
   if(allBtn) allBtn.addEventListener('click',function(){
     var allSame=condKeys.every(function(k){return state[k]==='same'}) && state.vomit!=='diff';
-    if(allSame){condKeys.forEach(function(k){delete state[k]});}
-    else{condKeys.forEach(function(k){state[k]='same'});delete state.vomit;}
+    if(allSame){condKeys.forEach(function(k){delete state[k];delete state[k+'Detail'];});activeCond=null;}
+    else{condKeys.forEach(function(k){state[k]='same';delete state[k+'Detail'];});delete state.vomit;delete state.vomitDetail;activeCond=null;}
     save();render();
   });
   document.querySelectorAll('.cond-diff-btn').forEach(function(b){
     b.addEventListener('click',function(){
-      if(state[b.dataset.cond]==='diff') delete state[b.dataset.cond];
-      else state[b.dataset.cond]='diff';
+      if(state[b.dataset.cond]==='diff' && activeCond===b.dataset.cond){delete state[b.dataset.cond];delete state[b.dataset.cond+'Detail'];activeCond=null;}
+      else{state[b.dataset.cond]='diff';activeCond=b.dataset.cond;}
       save();render();
     });
   });
@@ -1283,5 +1296,57 @@
   });
   var memo=document.getElementById('routineMemo');
   if(memo) memo.addEventListener('input',function(){state.memo=memo.value.trim();if(!state.memo)delete state.memo;save();render();});
+  function fmtDay(d,s){
+    var parts=[];
+    if(s.walk)parts.push('산책'+(s.walkMin?' '+s.walkMin+'분':''));
+    if(s.meal)parts.push('밥 먹음'); if(s.water)parts.push('물 갈아줌');
+    Object.keys(labels).forEach(function(k){if(s[k]==='diff')parts.push(labels[k].replace(/이$|가$/,'')+' 평소와 다름'+detailText(s,k));else if(s[k]==='same')parts.push(labels[k].replace(/이$|가$/,'')+' 평소 같음');});
+    if(s.memo)parts.push('메모: '+s.memo);
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' · '+(parts.length?parts.join(', '):'기록 없음');
+  }
+  function setMsg(t){var m=document.getElementById('routineMsg');if(m)m.textContent=t;}
+  var vetBtn=document.getElementById('vetSummaryBtn');
+  if(vetBtn)vetBtn.addEventListener('click',function(){
+    var lines=['[구르미의 하루] 최근 7일 루틴 요약','기록은 보호자 관찰 메모이며 진단이 아닙니다.'];
+    for(var i=6;i>=0;i--){var d=new Date(today);d.setDate(today.getDate()-i);lines.push(fmtDay(d,load(d)));}
+    var text=lines.join('\n');
+    function done(){setMsg('병원 요약을 복사했어요. 메모장이나 병원 접수에 붙여넣어 보여주세요.');}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(function(){fallback();});}else fallback();
+    function fallback(){var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){setMsg('복사가 안 됐어요. 최근 7일 기록을 열어 직접 보여주세요.');}ta.remove();}
+  });
+  var expBtn=document.getElementById('routineExportBtn');
+  if(expBtn)expBtn.addEventListener('click',function(){
+    var data={app:'gurumi-routine-backup',version:1,exportedAt:new Date().toISOString(),records:{}};
+    for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^pogeun-routine-\d{4}-\d{2}-\d{2}$/.test(k)){try{data.records[k]=JSON.parse(localStorage.getItem(k));}catch(e){}}}
+    var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='gurumi-routine-backup.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+    setMsg('기록 '+Object.keys(data.records).length+'일치를 내보냈어요.');
+  });
+  var impBtn=document.getElementById('routineImportBtn'), impFile=document.getElementById('routineImportFile');
+  if(impBtn&&impFile){
+    impBtn.addEventListener('click',function(){impFile.click();});
+    impFile.addEventListener('change',function(){
+      var f=impFile.files&&impFile.files[0]; if(!f)return;
+      if(f.size>1024*1024){setMsg('파일이 너무 커요. 백업 파일인지 확인해 주세요.');impFile.value='';return;}
+      f.text().then(function(t){
+        var data=JSON.parse(t), rec=data&&data.records;
+        if(!rec||typeof rec!=='object')throw new Error('bad');
+        var n=0;
+        Object.keys(rec).forEach(function(k){
+          if(!/^pogeun-routine-\d{4}-\d{2}-\d{2}$/.test(k))return;
+          var v=rec[k]; if(!v||typeof v!=='object'||Array.isArray(v))return;
+          var clean={};
+          ['walk','meal','water'].forEach(function(x){if(v[x]===true)clean[x]=true;});
+          if([10,20,30].indexOf(v.walkMin)>=0&&clean.walk)clean.walkMin=v.walkMin;
+          Object.keys(labels).forEach(function(x){if(v[x]==='same'||v[x]==='diff')clean[x]=v[x];if(clean[x]==='diff'&&detailOptions[x].indexOf(v[x+'Detail'])>=0)clean[x+'Detail']=v[x+'Detail'];});
+          if(typeof v.memo==='string'&&v.memo.trim())clean.memo=v.memo.trim().slice(0,80);
+          if(hasRecord(clean)){localStorage.setItem(k,JSON.stringify(clean));n++;}
+        });
+        state=load(today);activeCond=null;render();setMsg('기록 '+n+'일치를 불러왔어요.');
+      }).catch(function(){setMsg('불러오지 못했어요. 구르미 기록 백업 파일인지 확인해 주세요.');});
+      impFile.value='';
+    });
+  }
+
   render();
 })();

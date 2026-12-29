@@ -1,3 +1,5 @@
 # Cloudflare local development secrets
 .dev.vars
 .dev.vars.*
+
+.wrangler/
