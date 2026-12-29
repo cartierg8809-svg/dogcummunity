@@ -659,9 +659,6 @@
         payload.ageConfirmed = document.getElementById('ageConfirm').checked;
         payload.demographicsConsent = document.getElementById('profileConsent').checked;
         payload.ageGroup = value('profileAge');
-        payload.gender = value('profileGender');
-        payload.occupation = value('profileOccupation');
-        payload.region = value('profileRegion');
         payload.petName = value('petName');
         payload.petSpecies = document.getElementById('petSpecies').value;
         payload.petBreed = value('petBreed');

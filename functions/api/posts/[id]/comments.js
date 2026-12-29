@@ -47,9 +47,10 @@ export async function onRequest({request,env,params}){
   let b;try{b=await request.json()}catch{b={}}
   const commentId=String(b.id||b.commentId||"");
   if(!commentId)return json({error:"삭제할 댓글을 확인해 주세요."},400);
-  const comment=await env.DB.prepare("SELECT id,user_id FROM comments WHERE id=? AND post_id=?").bind(commentId,postId).first();
+  const comment=await env.DB.prepare("SELECT id,user_id,hidden_at FROM comments WHERE id=? AND post_id=?").bind(commentId,postId).first();
   if(!comment)return json({error:"댓글을 찾을 수 없습니다."},404);
   if(comment.user_id!==user.id && !isAdminUser(user,env))return json({error:"내 댓글만 삭제할 수 있어요."},403);
+  if(comment.hidden_at && !isAdminUser(user,env))return json({error:"임시조치(숨김) 중인 댓글은 삭제할 수 없어요. 이의제기는 문의 이메일로 보내 주세요."},409);
   await env.DB.batch([
    env.DB.prepare("DELETE FROM reports WHERE comment_id=?").bind(commentId),
    env.DB.prepare("DELETE FROM comments WHERE id=? AND post_id=?").bind(commentId,postId)

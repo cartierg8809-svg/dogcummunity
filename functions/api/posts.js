@@ -47,7 +47,7 @@ export async function onRequest({request,env}) {
     let b={};try{b=await request.json()}catch{}
     const id=String(b.id||new URL(request.url).searchParams.get("id")||"");
     const post=await env.DB.prepare("SELECT id,user_id,image_id,hidden_at FROM posts WHERE id=?").bind(id).first();
-    if(post&&post.hidden_at&&request.method==="PATCH")return json({error:"숨김 처리된 글은 수정할 수 없어요."},409);
+    if(post&&post.hidden_at)return json({error:"임시조치(숨김) 중인 글은 수정·삭제할 수 없어요. 이의제기는 문의 이메일로 보내 주세요."},409);
     if(!post)return json({error:"글을 찾을 수 없어요."},404);
     if(post.user_id!==user.id)return json({error:"내 글만 수정·삭제할 수 있어요."},403);
     if(request.method==="DELETE"){

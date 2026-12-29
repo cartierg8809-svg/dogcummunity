@@ -313,9 +313,9 @@ async function handleAuthRequest({ request, env, params }) {
 
     const consent = body.demographicsConsent === true;
     const ageGroup = consent ? oneOf(body.ageGroup, ageGroups) : null;
-    const gender = consent ? oneOf(body.gender, genders) : null;
-    const occupation = consent ? oneOf(body.occupation, occupations) : null;
-    const region = consent ? oneOf(body.region, regions) : null;
+    const gender = null; // 수집 중단(2026-12-29 전수검토)
+    const occupation = null; // 수집 중단(2026-12-29 전수검토)
+    const region = null; // 수집 중단(2026-12-29 전수검토)
     const petName = consent ? String(body.petName || "").trim().slice(0,40) : "";
     const petSpecies = consent ? oneOf(body.petSpecies, species) : null;
     const petBreed = consent ? String(body.petBreed || "").trim().slice(0,60) : "";

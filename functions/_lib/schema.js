@@ -32,6 +32,7 @@ export function ensureSchema(env) {
           data BLOB,
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`),
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS moderation_actions (id TEXT PRIMARY KEY,target_type TEXT NOT NULL,target_id TEXT NOT NULL,action TEXT NOT NULL,expires_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`),
         env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_post_images_user ON post_images(user_id, created_at)"),
         env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_post_images_post ON post_images(post_id)"),
         env.DB.prepare(`CREATE TABLE IF NOT EXISTS password_resets (

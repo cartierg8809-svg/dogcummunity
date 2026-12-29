@@ -157,7 +157,17 @@ async function handleAction({ request, env }) {
         ? `UPDATE ${table} SET hidden_at=CURRENT_TIMESTAMP WHERE id=? AND hidden_at IS NULL`
         : `UPDATE ${table} SET hidden_at=NULL WHERE id=? AND hidden_at IS NOT NULL`
     ).bind(id).run();
-    if (upd.meta?.changes) return json({ ok: true, action });
+    if (upd.meta?.changes) {
+      const expires = hide ? new Date(Date.now()+30*864e5).toISOString() : null;
+      const col = isPost ? "post_id" : "comment_id";
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO moderation_actions(id,target_type,target_id,action,expires_at) VALUES(?,?,?,?,?)").bind(crypto.randomUUID(),isPost?"post":"comment",id,hide?"temporary_hide":"restore",expires),
+        hide
+          ? env.DB.prepare(`UPDATE reports SET status='temporary_action',processed_at=CURRENT_TIMESTAMP WHERE ${col}=? AND status IS NULL`).bind(id)
+          : env.DB.prepare(`UPDATE reports SET status='restored',processed_at=CURRENT_TIMESTAMP WHERE ${col}=? AND status='temporary_action'`).bind(id)
+      ]);
+      return json({ ok: true, action, expires_at: expires });
+    }
     const existing = await env.DB.prepare(`SELECT hidden_at FROM ${table} WHERE id=?`).bind(id).first();
     if (!existing) return json({ error: `${label}을 찾을 수 없습니다.` }, 404);
     return json({ error: hide ? `이미 숨김 처리된 ${label}입니다.` : `숨김 상태가 아닌 ${label}입니다.` }, 409);
