@@ -2,7 +2,7 @@
  * - 정적 에셋은 캐시해서 앱처럼 빠르게 열 수 있게 합니다.
  * - /api/* 요청은 절대 캐시하지 않고 항상 네트워크로 전달합니다.
  */
-const CACHE_NAME = 'gurumi-static-v32';
+const CACHE_NAME = 'gurumi-static-v33';
 
 const CORE_ASSETS = [
   '/',
@@ -13,18 +13,11 @@ const CORE_ASSETS = [
   '/favicon-32.png',
   '/apple-touch-icon.png',
   '/icon-192.png',
-  '/icon-512.png',
-  '/icon-maskable-512.png',
   '/mascot-logo.png',
-  '/banner-walk.jpg',
   '/admin.html',
   '/rules.html',
   '/privacy.html',
-  '/terms.html',
-  '/post-nap.jpg',
-  '/post-room.jpg',
-  '/post-sit.jpg',
-  '/post-sofa.jpg'
+  '/terms.html'
 ];
 
 const ASSET_PATTERN = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?)$/i;
