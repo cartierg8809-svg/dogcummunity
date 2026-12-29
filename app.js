@@ -414,6 +414,9 @@
     const modal = document.getElementById('writeModal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    modal.setAttribute('aria-hidden', 'false');
+    const closeBtn = document.getElementById('closeInstallModalBtn');
+    if (closeBtn) closeBtn.focus();
   }
 
   function closeWriteModal() {
@@ -421,6 +424,7 @@
     const modal = document.getElementById('writeModal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    modal.setAttribute('aria-hidden', 'true');
   }
 
   async function openDetailModal(id) {
@@ -477,12 +481,16 @@
     const modal = document.getElementById('detailModal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    modal.setAttribute('aria-hidden', 'false');
+    const closeBtn = document.getElementById('closeInstallModalBtn');
+    if (closeBtn) closeBtn.focus();
   }
 
   function closeDetailModal() {
     const modal = document.getElementById('detailModal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    modal.setAttribute('aria-hidden', 'true');
     currentDetailId = null;
   }
 
@@ -573,6 +581,9 @@
     const modal = document.getElementById('loginModal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    modal.setAttribute('aria-hidden', 'false');
+    const closeBtn = document.getElementById('closeInstallModalBtn');
+    if (closeBtn) closeBtn.focus();
     (mode === 'reset-confirm' ? document.getElementById('loginPassword') : document.getElementById('loginEmail')).focus();
   }
 
@@ -616,6 +627,7 @@
     const modal = document.getElementById('loginModal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    modal.setAttribute('aria-hidden', 'true');
     if (panelVisible) showToast('복구 코드를 저장하지 못했다면 로그인 후 계정 메뉴에서 재발급해 주세요.');
   }
 
@@ -794,12 +806,16 @@
     const modal = document.getElementById('installModal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    modal.setAttribute('aria-hidden', 'false');
+    const closeBtn = document.getElementById('closeInstallModalBtn');
+    if (closeBtn) closeBtn.focus();
   }
 
   function closeInstallModal() {
     const modal = document.getElementById('installModal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    modal.setAttribute('aria-hidden', 'true');
   }
 
   async function handleInstallClick() {
@@ -816,8 +832,10 @@
         const choice = await promptEvent.userChoice;
         if (choice && choice.outcome === 'accepted') {
           showToast('앱 설치를 시작했어요 📲');
+        } else {
+          openInstallModal();
         }
-      } catch (e) {}
+      } catch (e) { openInstallModal(); }
       return;
     }
     openInstallModal();
@@ -1038,6 +1056,11 @@
 
   document.querySelectorAll('.quick-tag').forEach((btn) => {
     btn.addEventListener('click', () => {
+      activeCategory = '전체';
+      savedOnly = false;
+      const sb = document.getElementById('savedOnlyBtn');
+      if (sb) sb.classList.remove('border-forest', 'text-forest', 'bg-sage');
+      updateCategoryTabsUI();
       searchQuery = btn.dataset.keyword;
       document.getElementById('searchInput').value = searchQuery;
       renderPosts();
@@ -1047,6 +1070,11 @@
 
   document.querySelectorAll('.topic-card').forEach((card) => {
     card.addEventListener('click', () => {
+      searchQuery = '';
+      savedOnly = false;
+      document.getElementById('searchInput').value = '';
+      const sb2 = document.getElementById('savedOnlyBtn');
+      if (sb2) sb2.classList.remove('border-forest', 'text-forest', 'bg-sage');
       activeCategory = card.dataset.category;
       updateCategoryTabsUI();
       renderPosts();
@@ -1240,7 +1268,10 @@
     document.querySelectorAll('.walkmin-btn').forEach(function(b){
       var on=String(state.walkMin||'')===b.dataset.min;
       b.style.background=on?'#EAF3EC':'';b.style.borderColor=on?'#4A7C59':'';b.setAttribute('aria-pressed',on?'true':'false');
+      b.setAttribute('aria-label','산책 시간 '+(b.dataset.min==='30'?'30분 이상':b.dataset.min+'분')+(on?', 선택됨':''));
     });
+    var wms=document.getElementById('walkMinStatus');
+    if(wms) wms.textContent=state.walk?(state.walkMin?('산책 시간 '+(String(state.walkMin)==='30'?'30분 이상':state.walkMin+'분')+' 선택됨'):'산책 시간을 골라 주세요'):'';
     var memo=document.getElementById('routineMemo');
     if(memo && document.activeElement!==memo) memo.value=state.memo||'';
     var n=['walk','meal','water'].filter(function(k){return state[k]}).length;
@@ -1264,7 +1295,7 @@
     var ha=document.getElementById('routineHealthAlert');
     if(ha){
       if(todayDiff.length>=2 || hasConcern(state) || state.vomit==='diff'){
-        ha.textContent='⚠️ 오늘 '+todayDiff.map(function(k){return labels[k].replace(/이$|가$/,'')}).join('·')+'이(가) 평소와 달라요. 이 기록은 진단이 아니에요. 하루 더 지켜보지 말고, 미루지 말고 수의사에게 상담해 보세요. 호흡이 힘들거나 쓰러지는 등 응급으로 보이면 즉시 동물병원에 가세요.';
+        ha.textContent='⚠️ 오늘 '+todayDiff.map(function(k){return labels[k].replace(/이$|가$/,'')}).join('·')+' 상태가 평소와 달라요. 이 기록은 진단이 아니에요. 하루 더 지켜보지 말고, 미루지 말고 수의사에게 상담해 보세요. 호흡이 힘들거나 쓰러지는 등 응급으로 보이면 즉시 동물병원에 가세요.';
         ha.classList.remove('hidden');
       } else if(todayDiff.length===1){
         ha.textContent='오늘 '+labels[todayDiff[0]]+' 평소와 달라요. 이 기록은 진단이 아니에요. 걱정이 이어지거나 심해지면 수의사에게 상담해 보세요.';
