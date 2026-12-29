@@ -229,7 +229,7 @@
     }
     buildPosts();
     renderPosts();
-    const note=document.getElementById('communityNote'); if(note){ if(dbPosts.length===0){note.textContent='아직 실제 이웃 글이 없어요. 아래 “안내” 글은 예시예요.';note.classList.remove('hidden');} else note.classList.add('hidden'); }
+    const note=document.getElementById('communityNote'); if(note){ if(dbPosts.length===0){note.textContent='아직 실제 이웃 글이 없어요. 가짜 글을 만들지 않아요. 아래 “안내” 글은 예시이며, 첫 질문을 남기면 실제 이야기가 시작돼요.';note.classList.remove('hidden');} else note.classList.add('hidden'); }
   }
 
   function showToast(msg) {
@@ -1277,13 +1277,15 @@
         var dot=date>today.getDate()?'·':(diff?'🟠':(has?'🟢':'⚪'));
         var status=date>today.getDate()?'아직 오지 않은 날':(diff?'평소와 다름 기록':(has?'기록 있음':'기록 없음'));
         var ring=date===today.getDate()?' outline:2px solid #4A7C59; outline-offset:1px; border-radius:9999px;':'';
-        cells+='<span role="img" aria-label="'+(month+1)+'월 '+date+'일 '+status+'" title="'+(month+1)+'월 '+date+'일 · '+status+'" style="display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15;'+ring+'"><span aria-hidden="true">'+dot+'</span><span aria-hidden="true" style="font-size:12px">'+date+'</span></span>';
+        cells+='<button type="button" class="cal-day-btn" data-date="'+date+'" '+(date>today.getDate()?'disabled ':'')+'aria-label="'+(month+1)+'월 '+date+'일 '+status+', 눌러서 상세 보기" title="'+(month+1)+'월 '+date+'일 · '+status+'" style="display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15;min-height:44px;justify-content:center;background:none;border:none;cursor:pointer;'+ring+'"><span aria-hidden="true">'+dot+'</span><span aria-hidden="true" style="font-size:12px">'+date+'</span></button>';
       }
       monthEl.innerHTML='<b class="text-ink">'+year+'년 '+(month+1)+'월 기록</b> · 기록한 날 '+mRecorded+'일'
         +'<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;margin-top:6px"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>'
         +'<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px 2px;text-align:center;margin-top:2px">'+cells+'</div>'
         +'<div class="mt-2"><span class="text-xs">🟢 기록 · 🟠 평소와 다름 · ⚪ 기록 없음</span><br>🦮 산책 '+mCounts.walk+'일 · 🍚 밥 '+mCounts.meal+'일 · 💧 물 '+mCounts.water+'일'+(mDiff?' · 평소와 달랐던 날 '+mDiff+'일':'')+'</div>'
+        +'<p id="routineDayDetail" class="mt-2 rounded-2xl bg-cream px-3 py-2 text-xs leading-5" role="status">날짜를 누르면 그날 기록을 보여줘요.</p>'
         +'<p class="mt-1 text-xs leading-4">점수는 없어요. 이 기기 기록이며 진단이 아니에요.</p>';
+      monthEl.querySelectorAll('.cal-day-btn').forEach(function(b){b.addEventListener('click',function(){var dd=new Date(year,month,Number(b.dataset.date));var el=document.getElementById('routineDayDetail');if(el)el.textContent=fmtDay(dd,load(dd));});});
     }
   }
   document.querySelectorAll('.routine-btn').forEach(function(b){
