@@ -877,7 +877,7 @@
   const tq=document.getElementById('todayQuestionBtn'); if(tq) tq.addEventListener('click',()=>openWriteWith('일상·놀이',todayQ,'today'));
   let reportTargetType = '', reportTargetId = '', reportPostId = '';
   function openReportModal(type,targetId,postId=''){
-    if(!currentUser){ showToast('신고하려면 먼저 로그인해 주세요. 권리 침해 신고는 운영 규칙을 확인해 주세요.'); return openLogin(); }
+    if(!currentUser){ showToast('일반 신고는 로그인 후 가능해요. 로그인 없이 권리 침해 신고는 gurumiday.help@gmail.com 으로 보내 주세요.'); return openLogin(); }
     reportTargetType=type;reportTargetId=targetId;reportPostId=postId||(type==='post'?targetId:currentDetailId);
     document.getElementById('reportForm').reset();
     document.getElementById('reportModalDescription').textContent=type==='comment'?'신고할 댓글과 사유를 확인해 주세요.':'운영 규칙에 어긋나는 게시글을 알려주세요.';
@@ -1042,6 +1042,11 @@
 
   document.getElementById('viewAllTopicsBtn').addEventListener('click', () => {
     activeCategory = '전체';
+    searchQuery = '';
+    savedOnly = false;
+    document.getElementById('searchInput').value = '';
+    const savedBtn2 = document.getElementById('savedOnlyBtn');
+    if (savedBtn2) savedBtn2.classList.remove('border-forest', 'text-forest', 'bg-sage');
     updateCategoryTabsUI();
     renderPosts();
     document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
@@ -1212,7 +1217,7 @@
     if(wm){wm.classList.toggle('hidden',!state.walk);wm.classList.toggle('flex',!!state.walk);}
     document.querySelectorAll('.walkmin-btn').forEach(function(b){
       var on=String(state.walkMin||'')===b.dataset.min;
-      b.style.background=on?'#EAF3EC':'';b.style.borderColor=on?'#4A7C59':'';
+      b.style.background=on?'#EAF3EC':'';b.style.borderColor=on?'#4A7C59':'';b.setAttribute('aria-pressed',on?'true':'false');
     });
     var memo=document.getElementById('routineMemo');
     if(memo && document.activeElement!==memo) memo.value=state.memo||'';
@@ -1234,6 +1239,16 @@
     var todayDiff=Object.keys(labels).filter(function(k){return state[k]==='diff'});
     if(todayDiff.length>=2 && !notices.length) notices.push('오늘은 '+todayDiff.map(function(k){return labels[k]+detailText(state,k)}).join('·')+' 평소와 달라요.');
     if(hasConcern(state)) notices.push('우려되는 모습이 기록됐어요. 진단이 아니니, 미루지 말고 수의사에게 상담해 보세요.');
+    var ha=document.getElementById('routineHealthAlert');
+    if(ha){
+      if(todayDiff.length>=2 || hasConcern(state) || state.vomit==='diff'){
+        ha.textContent='⚠️ 오늘 '+todayDiff.map(function(k){return labels[k].replace(/이$|가$/,'')}).join('·')+'이(가) 평소와 달라요. 이 기록은 진단이 아니에요. 하루 더 지켜보지 말고, 미루지 말고 수의사에게 상담해 보세요. 호흡이 힘들거나 쓰러지는 등 응급으로 보이면 즉시 동물병원에 가세요.';
+        ha.classList.remove('hidden');
+      } else if(todayDiff.length===1){
+        ha.textContent='오늘 '+labels[todayDiff[0]]+' 평소와 달라요. 이 기록은 진단이 아니에요. 걱정이 이어지거나 심해지면 수의사에게 상담해 보세요.';
+        ha.classList.remove('hidden');
+      } else { ha.textContent=''; ha.classList.add('hidden'); }
+    }
     var w=document.getElementById('routineWeek');
     if(w){
       var dots=days.map(function(s){var diff=Object.keys(labels).some(function(k){return s[k]==='diff'});return diff?'🟠':(hasRecord(s)?'🟢':'⚪')}).join(' ');
