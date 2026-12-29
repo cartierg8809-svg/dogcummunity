@@ -1234,6 +1234,7 @@
   function load(d){try{return JSON.parse(localStorage.getItem(dayKey(d)))||{}}catch(e){return{}}}
   var today=new Date(); var editingDate=new Date(today); var key=dayKey(today); var state=load(today);
   var selectedDate=null; var deleteArmed=false; var pendingImport=null;
+  var viewYear=today.getFullYear(), viewMonth=today.getMonth();
   function isToday(d){return dayKey(d)===dayKey(today);}
   function dateLabel(d){return isToday(d)?'오늘':(d.getMonth()+1)+'월 '+d.getDate()+'일';}
   function existingRecordKeys(){var keys=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^pogeun-routine-\d{4}-\d{2}-\d{2}$/.test(k)){try{if(hasRecord(JSON.parse(localStorage.getItem(k))||{}))keys.push(k);}catch(e){}}}return keys;}
@@ -1327,27 +1328,33 @@
     // 이번 달 점 요약 (기존 7일 점 확장, 이 기기 기록만)
     var monthEl=document.getElementById('routineMonth');
     if(monthEl){
-      var year=today.getFullYear(), month=today.getMonth();
+      var year=viewYear, month=viewMonth; var isCurrentMonth=(year===today.getFullYear()&&month===today.getMonth());
       var firstDay=new Date(year,month,1), lastDate=new Date(year,month+1,0).getDate();
       var mCounts={walk:0,meal:0,water:0}, mRecorded=0, mDiff=0, cells='';
       for(var blank=0;blank<firstDay.getDay();blank++) cells+='<span aria-hidden="true"></span>';
       for(var date=1;date<=lastDate;date++){
-        var d2=new Date(year,month,date), s2=date<=today.getDate()?load(d2):{};
+        var d2=new Date(year,month,date), s2=(!isCurrentMonth||date<=today.getDate())?load(d2):{};
         var has=hasRecord(s2);
         var diff=Object.keys(labels).some(function(k){return s2[k]==='diff'});
         if(has)mRecorded++; if(diff)mDiff++;
         Object.keys(mCounts).forEach(function(k){if(s2[k])mCounts[k]++});
         var dot=diff?'🟠':(has?'🟢':'⚪'); // 미래 날짜도 기록 없음과 같은 ⚪ 점으로 표기
-        var status=date>today.getDate()?'아직 오지 않은 날':(diff?'평소와 다름 기록':(has?'기록 있음':'기록 없음'));
-        var ring=date===today.getDate()?' outline:2px solid #4A7C59; outline-offset:1px; border-radius:9999px;':'';
-        cells+='<button type="button" class="cal-day-btn" data-date="'+date+'" '+(date>today.getDate()?'disabled ':'')+'aria-label="'+(month+1)+'월 '+date+'일 '+status+', 눌러서 상세 보기" title="'+(month+1)+'월 '+date+'일 · '+status+'" style="display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15;min-height:44px;justify-content:center;background:none;border:none;cursor:pointer;'+ring+'"><span aria-hidden="true"'+(date>today.getDate()?' style="opacity:.45"':'')+'>'+dot+'</span><span aria-hidden="true" style="font-size:12px">'+date+'</span></button>';
+        var isFuture=isCurrentMonth&&date>today.getDate();
+        var status=isFuture?'아직 오지 않은 날':(diff?'평소와 다름 기록':(has?'기록 있음':'기록 없음'));
+        var ring=(isCurrentMonth&&date===today.getDate())?' outline:2px solid #4A7C59; outline-offset:1px; border-radius:9999px;':'';
+        cells+='<button type="button" class="cal-day-btn" data-date="'+date+'" '+(isFuture?'disabled ':'')+'aria-label="'+(month+1)+'월 '+date+'일 '+status+', 눌러서 상세 보기" title="'+(month+1)+'월 '+date+'일 · '+status+'" style="display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15;min-height:44px;justify-content:center;background:none;border:none;cursor:pointer;'+ring+'"><span aria-hidden="true"'+(isFuture?' style="opacity:.45"':'')+'>'+dot+'</span><span aria-hidden="true" style="font-size:12px">'+date+'</span></button>';
       }
-      monthEl.innerHTML='<b class="text-ink">'+year+'년 '+(month+1)+'월 기록</b> · 기록한 날 '+mRecorded+'일'
+      monthEl.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><button type="button" class="month-nav-btn rounded-full border border-[#E9DCCE] bg-white px-3 py-1 font-bold" data-dir="-1" aria-label="이전 달 기록 보기">← 이전 달</button><b class="text-ink">'+year+'년 '+(month+1)+'월 기록</b> · 기록한 날 '+mRecorded+'일<button type="button" class="month-nav-btn rounded-full border border-[#E9DCCE] bg-white px-3 py-1 font-bold" data-dir="1" aria-label="다음 달 기록 보기"'+(isCurrentMonth?' disabled style="opacity:.4"':'')+'>다음 달 →</button></div>'
         +'<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;margin-top:6px"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>'
         +'<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px 2px;text-align:center;margin-top:2px">'+cells+'</div>'
         +'<div class="mt-2"><span class="text-xs">🟢 기록 · 🟠 평소와 다름 · ⚪ 기록 없음(흐린 ⚪는 아직 오지 않은 날)</span><br>🦮 산책 '+mCounts.walk+'일 · 🍚 밥 '+mCounts.meal+'일 · 💧 물 '+mCounts.water+'일'+(mDiff?' · 평소와 달랐던 날 '+mDiff+'일':'')+'</div>'
         +'<p class="mt-1 text-xs leading-4">점수는 없어요. 날짜를 누르면 그날 기록을 보고 수정·삭제할 수 있어요. 이 기기 기록이며 진단이 아니에요.</p>';
       monthEl.querySelectorAll('.cal-day-btn').forEach(function(b){b.addEventListener('click',function(){showDayDetail(new Date(year,month,Number(b.dataset.date)));});});
+      monthEl.querySelectorAll('.month-nav-btn').forEach(function(b){b.addEventListener('click',function(){
+        var next=new Date(viewYear,viewMonth+Number(b.dataset.dir),1);
+        if(next>new Date(today.getFullYear(),today.getMonth(),1))return;
+        viewYear=next.getFullYear(); viewMonth=next.getMonth(); render();
+      });});
     }
   }
   document.querySelectorAll('.routine-btn').forEach(function(b){
