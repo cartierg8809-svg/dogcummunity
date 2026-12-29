@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 헤더·푸터 링크 터치 영역 최소 44px */
+header a,
+footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

@@ -31,30 +31,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="/styles.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            cream: '#FBF6EF',
-            forest: '#B86F4B',
-            'forest-dark': '#945338',
-            sage: '#F5E8DD',
-            'sage-border': '#E9D6C8',
-            ink: '#342923',
-            muted: '#796B60'
-          },
-          fontFamily: {
-            sans: ['"Noto Sans KR"', 'Inter', 'system-ui', 'sans-serif']
-          }
-        }
-      }
-    };
-  </script>
   <style>
     body {
       background-color: #FBF6EF;
@@ -165,7 +145,7 @@
             <button type="button" id="condAllSame" class="mt-2 w-full rounded-full border border-[#E9DCCE] bg-cream px-3 py-2.5 text-xs font-bold" aria-pressed="false">모두 평소 같아요</button>
             <p class="mt-2.5 text-xs text-muted">다르면 해당 항목만 눌러주세요.</p>
             <div class="mt-1 grid grid-cols-4 gap-2">
-              <button type="button" class="cond-diff-btn rounded-full border border-[#E9DCCE] bg-cream px-1 py-2.5 text-xs font-bold whitespace-nowrap" data-cond="appetite" aria-pressed="false">🍽️ 식욕</button>
+              <button type="button" class="cond-diff-btn rounded-full border border-[#E9DCCE] bg-cream px-1 py-2.5 text-xs font-bold whitespace-nowrap" data-cond="appetite" aria-pressed="false" aria-label="식욕이 평소와 달라요"><span aria-hidden="true" style="font-size:16px;line-height:1">🥣</span> 식욕</button>
               <button type="button" class="cond-diff-btn rounded-full border border-[#E9DCCE] bg-cream px-1 py-2.5 text-xs font-bold whitespace-nowrap" data-cond="energy" aria-pressed="false">⚡ 활력</button>
               <button type="button" class="cond-diff-btn rounded-full border border-[#E9DCCE] bg-cream px-1 py-2.5 text-xs font-bold whitespace-nowrap" data-cond="stool" aria-pressed="false">💩 배변</button>
               <button type="button" class="cond-diff-btn rounded-full border border-[#E9DCCE] bg-cream px-1 py-2.5 text-xs font-bold whitespace-nowrap" data-cond="vomit" aria-pressed="false">🤢 구토</button>
@@ -300,6 +280,7 @@
         <p id="communityNote" class="mt-3 hidden text-xs text-muted"></p>
         <!-- 게시글 그리드 -->
         <div id="postsGrid" class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
+        <div class="mt-6 text-center"><button id="toggleMorePostsBtn" type="button" class="hidden min-h-[44px] rounded-full border border-sage-border bg-white px-5 py-2.5 text-sm font-semibold text-forest transition hover:border-forest" aria-expanded="false">이야기 더 보기</button></div>
 
         <!-- 검색 결과 없음 상태 -->
         <div id="emptyState" class="mt-8 hidden flex-col items-center justify-center rounded-3xl border border-sage-border bg-white px-6 py-12 text-center">
@@ -453,7 +434,7 @@
           <button id="detailReportBtn" type="button" class="inline-flex sm:ml-auto items-center gap-1.5 rounded-full border border-[#E9DCCE] px-4 py-1.5 text-xs font-semibold text-muted transition hover:border-red-300 hover:text-red-600"><span>🚩</span><span>신고</span></button>
         </div>
 
-        <p class="mt-3 text-xs leading-5 text-muted">로그인 없이 권리 침해를 신고하려면 <a class="font-bold text-forest underline" href="mailto:gurumiday.help@gmail.com?subject=%EA%B5%AC%EB%A5%B4%EB%AF%B8%EC%9D%98%20%ED%95%98%EB%A3%A8%20%EA%B6%8C%EB%A6%AC%20%EC%B9%A8%ED%95%B4%20%EC%8B%A0%EA%B3%A0">gurumiday.help@gmail.com</a>으로 글 주소와 내용을 보내 주세요. <a class="underline" href="rules.html">신고·임시조치 안내</a></p>
+        <p class="mt-3 text-xs leading-5 text-muted">로그인 없이 권리 침해를 신고하려면 <a class="font-bold text-forest underline" href="mailto:gurumiday.help@gmail.com?subject=%EA%B5%AC%EB%A5%B4%EB%AF%B8%EC%9D%98%20%ED%95%98%EB%A3%A8%20%EA%B6%8C%EB%A6%AC%20%EC%B9%A8%ED%95%B4%20%EC%8B%A0%EA%B3%A0">gurumiday.help@gmail.com</a>으로 글 주소와 내용을 보내 주세요. <a class="underline" href="/rules.html">신고·임시조치 안내</a></p>
         <!-- 댓글 영역 -->
         <div class="mt-5">
           <h4 class="text-sm font-bold text-ink">이웃 댓글 (<span id="detailCommentCount">0</span>)</h4>

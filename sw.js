@@ -2,12 +2,13 @@
  * - 정적 에셋은 캐시해서 앱처럼 빠르게 열 수 있게 합니다.
  * - /api/* 요청은 절대 캐시하지 않고 항상 네트워크로 전달합니다.
  */
-const CACHE_NAME = 'gurumi-static-v28';
+const CACHE_NAME = 'gurumi-static-v29';
 
 const CORE_ASSETS = [
   '/',
   '/index.html',
   '/app.js',
+  '/styles.css',
   '/manifest.webmanifest',
   '/favicon-32.png',
   '/apple-touch-icon.png',
@@ -61,7 +62,7 @@ self.addEventListener('fetch', (event) => {
   // GET 요청만 다룹니다. 글쓰기·댓글·좋아요 같은 쓰기 요청은 그대로 네트워크로 보냅니다.
   if (request.method !== 'GET') return;
 
-  // 다른 출처(Tailwind CDN, Google Fonts 등)는 브라우저 기본 동작에 맡깁니다.
+  // 다른 출처(Google Fonts 등)는 브라우저 기본 동작에 맡깁니다.
   if (url.origin !== self.location.origin) return;
 
   // API 응답은 절대 캐시하지 않고 항상 네트워크로 전달합니다.
