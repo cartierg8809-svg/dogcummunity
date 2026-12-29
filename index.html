@@ -120,7 +120,7 @@
 
   <main>
     <!-- 히어로 섹션 -->
-    <section class="mx-auto max-w-6xl px-4 pb-6 pt-3 sm:px-6 sm:pb-10 sm:pt-10 lg:pt-14">
+    <section class="mx-auto max-w-6xl px-4 pb-4 pt-3 sm:px-6 sm:pb-8 sm:pt-10 lg:pt-14">
       <div class="grid items-center gap-6 lg:grid-cols-12 lg:gap-12">
         <!-- 좌측 텍스트 & CTA -->
         <div class="lg:col-span-6">
@@ -133,15 +133,15 @@
           </p>
 
 
-          <div class="mt-4 rounded-3xl border border-[#E9DCCE] bg-white p-4 shadow-sm sm:mt-7 sm:p-5" aria-label="오늘 하루 루틴 기록">
+          <div class="mt-3 rounded-3xl border border-[#E9DCCE] bg-white p-3 shadow-sm sm:mt-7 sm:p-5" aria-label="오늘 하루 루틴 기록">
             <div class="flex items-center justify-between gap-3"><div><p class="text-sm font-bold text-ink">🐾 오늘 하루 루틴 기록</p><p class="mt-1 text-xs text-muted">한 것만 체크해요. 못 한 날도 괜찮아요.</p></div><span class="shrink-0 rounded-full bg-sage px-3 py-1 text-xs font-semibold text-forest">이 기기에만 저장</span></div>
-            <div class="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="오늘 반려견 루틴 체크">
+            <div class="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="오늘 반려견 루틴 체크">
               <button type="button" class="routine-btn rounded-2xl border border-[#E9DCCE] bg-cream px-2 py-3 text-xs font-bold" data-routine="walk" aria-pressed="false">🦮<br>산책했어요</button>
               <button type="button" class="routine-btn rounded-2xl border border-[#E9DCCE] bg-cream px-2 py-3 text-xs font-bold" data-routine="meal" aria-pressed="false">🍚<br>밥 먹었어요</button>
               <button type="button" class="routine-btn rounded-2xl border border-[#E9DCCE] bg-cream px-2 py-3 text-xs font-bold" data-routine="water" aria-pressed="false">💧<br>물 갈아줬어요</button>
             </div>
             <div id="walkMinRow" role="group" aria-label="산책 시간 선택" class="mt-2 hidden items-center gap-2 text-xs"><span class="shrink-0 font-semibold whitespace-nowrap">산책 시간</span><button type="button" class="walkmin-btn flex-1 rounded-full border border-[#E9DCCE] bg-cream px-2 py-2 font-bold whitespace-nowrap" data-min="10" aria-pressed="false" aria-label="산책 시간 10분">10분</button><button type="button" class="walkmin-btn flex-1 rounded-full border border-[#E9DCCE] bg-cream px-2 py-2 font-bold whitespace-nowrap" data-min="20" aria-pressed="false" aria-label="산책 시간 20분">20분</button><button type="button" class="walkmin-btn flex-1 rounded-full border border-[#E9DCCE] bg-cream px-2 py-2 font-bold whitespace-nowrap" data-min="30" aria-pressed="false" aria-label="산책 시간 30분 이상">30분+</button></div>
-            <p class="mt-4 text-xs font-bold text-ink">오늘 상태, 평소와 같나요?</p>
+            <p class="mt-3 text-xs font-bold text-ink">오늘 상태, 평소와 같나요?</p>
             <p id="walkMinStatus" class="sr-only" role="status" aria-live="polite"></p>
             <button type="button" id="condAllSame" class="mt-2 w-full rounded-full border border-[#E9DCCE] bg-cream px-3 py-2.5 text-xs font-bold" aria-pressed="false">모두 평소 같아요</button>
             <p class="mt-2.5 text-xs text-muted">다르면 해당 항목만 눌러주세요.</p>
@@ -153,7 +153,7 @@
             </div>
             <div id="condDetailRow" class="mt-2 hidden rounded-2xl bg-cream p-3" aria-live="polite"></div>
             <p id="routineHealthAlert" class="mt-2 hidden rounded-2xl bg-[#FFF1E6] px-3 py-2.5 text-xs font-semibold leading-5 text-[#8A4B12]" role="alert"></p>
-            <details class="mt-2 rounded-2xl border border-[#E9DCCE] bg-white px-3 py-1">
+            <details id="routineBackupDetails" class="mt-2 rounded-2xl border border-[#E9DCCE] bg-white px-3 py-1">
               <summary class="text-xs font-semibold text-muted">병원 요약 · 기록 백업</summary>
               <div class="flex flex-wrap gap-2 pb-3 pt-1">
                 <button type="button" id="vetSummaryBtn" class="rounded-full bg-forest px-4 py-2 text-xs font-bold text-white">병원 요약 1장 복사</button>
@@ -161,7 +161,8 @@
                 <button type="button" id="routineImportBtn" class="rounded-full border border-[#E9DCCE] bg-cream px-4 py-2 text-xs font-bold">기록 불러오기</button>
                 <input id="routineImportFile" type="file" accept="application/json,.json" class="hidden" aria-label="루틴 기록 백업 파일 선택">
               </div>
-              <p class="pb-3 text-xs leading-5 text-muted">최근 7일 기록을 한 장으로 복사해 병원에 보여줄 수 있어요. 백업 파일은 이 기기 기록만 담고 서버로 보내지 않아요. 불러오면 같은 날짜 기록은 파일 내용으로 바뀝니다.</p>
+              <p class="pb-2 text-xs leading-5 text-muted">최근 7일 기록을 한 장으로 복사해 병원에 보여줄 수 있어요. 백업 파일은 이 기기 기록만 담고 서버로 보내지 않아요. 불러오면 같은 날짜 기록은 파일 내용으로 바뀝니다.</p>
+              <p id="routineBackupMsg" class="hidden pb-3 text-xs font-semibold leading-5 text-forest" role="status" aria-live="polite"></p>
             </details>
             <details class="mt-3"><summary class="cursor-pointer text-xs font-semibold text-muted">메모 한 줄 남기기 (선택)</summary><input id="routineMemo" maxlength="80" placeholder="예: 아침 사료 조금 남겼어요" class="mt-2 w-full rounded-2xl border border-[#E9DCCE] bg-cream px-3 py-2 text-xs outline-none"></details>
             <p id="routineMsg" class="mt-3 min-h-[1rem] text-xs text-muted" role="status"></p>
@@ -191,13 +192,13 @@
       </div>
 
       <!-- 검색 바 -->
-      <div class="mx-auto mt-6 max-w-3xl sm:mt-10">
+      <div class="mx-auto mt-4 max-w-3xl sm:mt-10">
         <form id="searchForm" class="flex items-center gap-2 rounded-full border border-[#E8DCCF] bg-white p-2 shadow-sm transition focus-within:border-forest focus-within:ring-2 focus-within:ring-forest/15">
           <span class="pl-3 text-muted" aria-hidden="true">
             <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
           </span>
-          <input id="searchInput" type="text" placeholder="궁금한 정보 검색 (예: 산책, 슬개골)" class="w-full bg-transparent px-2 py-2 text-sm text-ink placeholder:text-muted/70 focus:outline-none sm:text-base" />
-          <button id="clearSearchBtn" type="button" class="hidden rounded-full px-2.5 py-1 text-xs font-medium text-muted hover:bg-gray-100 hover:text-ink">초기화</button>
+          <input id="searchInput" type="text" placeholder="궁금한 정보 검색 (예: 산책, 슬개골)" class="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-ink placeholder:text-muted/70 focus:outline-none sm:text-base" />
+          <button id="clearSearchBtn" type="button" class="hidden shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium text-muted hover:bg-gray-100 hover:text-ink">초기화</button>
           <button type="submit" class="shrink-0 rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-forest-dark">
             검색
           </button>
@@ -206,7 +207,7 @@
     </section>
 
     <!-- 주제별 탐색 섹션 -->
-    <section id="topics" class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+    <section id="topics" class="mx-auto max-w-6xl px-4 py-4 sm:px-6 sm:py-8">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 class="text-base font-bold tracking-tight text-ink">무엇이 궁금하신가요?</h2>
@@ -231,7 +232,7 @@
     </section>
 
     <!-- 커뮤니티 글 목록 섹션 -->
-    <section id="community" class="bg-sage py-8 sm:py-12">
+    <section id="community" class="bg-sage py-6 sm:py-10">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -245,7 +246,7 @@
         </div>
 
         <!-- 필터 & 정렬 컨트롤 바 -->
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-sage-border pb-4">
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-sage-border pb-3">
           <div id="categoryTabs" class="flex flex-wrap items-center gap-2">
             <button type="button" data-cat="전체" class="cat-tab rounded-full bg-forest px-4 py-2 text-xs font-semibold text-white transition sm:text-sm">전체</button>
             <button type="button" data-cat="질문·고민" class="cat-tab rounded-full bg-white px-4 py-2 text-xs font-semibold text-muted transition hover:text-forest sm:text-sm">질문·고민</button>
@@ -271,16 +272,16 @@
         <!-- 검색 결과 안내 -->
         <div id="filterStatus" class="mt-4 hidden items-center justify-between gap-3 rounded-xl bg-white/80 px-4 py-2.5 text-xs text-muted">
           <span id="filterStatusText" class="min-w-0"></span>
-          <button id="resetAllFiltersBtn" type="button" class="shrink-0 font-semibold text-forest hover:underline">전체 보기</button>
+          <button id="resetAllFiltersBtn" type="button" class="shrink-0 whitespace-nowrap font-semibold text-forest hover:underline">전체 보기</button>
         </div>
 
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sage-border bg-white px-5 py-4">
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sage-border bg-white px-4 py-3">
           <div><p class="text-xs font-semibold text-forest">오늘의 질문</p><p id="todayQuestion" class="mt-1 text-sm font-bold text-ink">오늘 산책에서 가장 기억에 남는 순간은?</p></div>
           <button id="todayQuestionBtn" type="button" class="shrink-0 rounded-full bg-forest px-4 py-2.5 text-xs font-semibold text-white">답 남기기</button>
         </div>
         <p id="communityNote" class="mt-3 hidden text-xs text-muted"></p>
         <!-- 게시글 그리드 -->
-        <div id="postsGrid" class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
+        <div id="postsGrid" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
         <div class="mt-6 text-center"><button id="toggleMorePostsBtn" type="button" class="hidden min-h-[44px] rounded-full border border-sage-border bg-white px-5 py-2.5 text-sm font-semibold text-forest transition hover:border-forest" aria-expanded="false">이야기 더 보기</button></div>
 
         <!-- 검색 결과 없음 상태 -->
@@ -296,10 +297,10 @@
     </section>
 
     <!-- 커뮤니티 소개 & 참여 유도 배너 -->
-    <section id="about" class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+    <section id="about" class="mx-auto max-w-6xl px-4 py-4 sm:px-6 sm:py-8">
       <div class="relative overflow-hidden rounded-[28px] bg-forest text-white shadow-lg">
         <div class="grid items-center gap-6 lg:grid-cols-12">
-          <div class="p-5 sm:p-10 lg:col-span-7">
+          <div class="p-5 sm:p-8 lg:col-span-7">
             <span class="inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white/95">구르미의 하루 커뮤니티</span>
             <h2 class="mt-4 text-2xl font-bold leading-snug sm:text-3xl">
               우리의 반려 이야기를 들려주세요
@@ -307,7 +308,7 @@
             <p class="mt-3 hidden max-w-xl text-sm leading-relaxed text-white/85 sm:block sm:text-base">
               사소한 산책 기록부터 아팠을 때 도움받았던 경험까지, 작은 이야기 하나가 다른 반려 가족에게는 큰 위로와 길잡이가 됩니다.
             </p>
-            <div class="mt-6 flex flex-wrap items-center gap-3">
+            <div class="mt-4 flex flex-wrap items-center gap-3">
               <button id="bannerJoinBtn" type="button" class="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-forest shadow-sm transition hover:bg-cream">
                 <span>커뮤니티 참여하기</span>
                 <span aria-hidden="true">→</span>
@@ -325,7 +326,7 @@
   </main>
 
   <!-- 푸터 -->
-  <footer class="border-t border-[#EADFD3] bg-[#F7EEE5] pb-28 pt-8">
+  <footer class="border-t border-[#EADFD3] bg-[#F7EEE5] pb-8 pt-6">
     <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-muted sm:flex-row sm:px-6 sm:text-sm">
       <div class="flex items-center gap-2">
         <span class="font-semibold text-ink">© 2026 구르미의 하루</span>
@@ -400,18 +401,18 @@
   <!-- 게시글 상세 보기 & 댓글 모달 -->
   <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
     <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-xl">
+      <div class="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[#EADFD3] bg-white px-6 py-2 sm:px-8">
+        <div class="flex items-center gap-1.5">
+          <span id="detailCategory" class="rounded-full bg-sage px-3 py-1 text-xs font-semibold text-forest"></span>
+          <span id="detailSampleBadge" class="hidden rounded-full bg-[#F3E6DB] px-3 py-1 text-xs font-semibold text-forest">안내</span>
+        </div>
+        <button id="closeDetailModal" type="button" aria-label="닫기" class="grid h-11 w-11 shrink-0 place-items-center rounded-full text-base text-muted hover:bg-gray-100 hover:text-ink">✕</button>
+      </div>
       <div id="detailImageWrap" class="hidden max-h-80 w-full overflow-hidden bg-sage">
         <img id="detailImage" alt="게시글 사진" class="h-full max-h-80 w-full object-cover" />
       </div>
-      <div class="p-6 sm:p-8">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5">
-            <span id="detailCategory" class="rounded-full bg-sage px-3 py-1 text-xs font-semibold text-forest"></span>
-            <span id="detailSampleBadge" class="hidden rounded-full bg-[#F3E6DB] px-3 py-1 text-xs font-semibold text-forest">안내</span>
-          </div>
-          <button id="closeDetailModal" type="button" aria-label="닫기" class="grid h-11 w-11 shrink-0 place-items-center rounded-full text-base text-muted hover:bg-gray-100 hover:text-ink">✕</button>
-        </div>
-        <h3 id="detailTitle" class="mt-3 text-xl font-bold text-ink [word-break:keep-all] sm:text-2xl"></h3>
+      <div class="p-6 pt-4 sm:p-8 sm:pt-5">
+        <h3 id="detailTitle" class="text-xl font-bold text-ink [word-break:keep-all] sm:text-2xl"></h3>
         <div class="mt-2 flex items-center gap-2 text-xs text-muted">
           <span id="detailAuthor" class="font-semibold text-ink"></span>
           <span>·</span>
@@ -499,6 +500,7 @@
         <button id="authSubmitBtn" type="submit" class="w-full rounded-full bg-forest py-2.5 text-sm font-semibold text-white transition hover:bg-forest-dark disabled:cursor-wait disabled:opacity-60">로그인</button>
         <button id="registerBtn" type="button" class="w-full py-1 text-xs font-semibold text-forest underline">처음이신가요? 회원가입</button>
         <button id="forgotPasswordBtn" type="button" class="w-full py-1 text-xs font-semibold text-muted underline">비밀번호를 잊으셨나요?</button>
+        <button id="cancelLoginBtn" type="button" class="w-full rounded-full border border-[#E8DCCF] py-2.5 text-sm font-semibold text-muted transition hover:bg-gray-50">취소</button>
       </form>
       <div id="recoveryCodePanel" class="mt-4 hidden space-y-3">
         <p class="text-xs leading-relaxed text-muted">아래 복구 코드는 <strong class="text-ink">지금 한 번만</strong> 보여요. 비밀번호를 잊으면 이 코드로 바꿀 수 있으니, 사진이나 메모로 꼭 저장해 주세요. 코드와 비밀번호를 둘 다 잃으면 <strong class="text-red-700">운영자도 복구할 수 없어요.</strong> 다른 사람에게 알려주지 말고, 비밀번호와 다른 곳에 따로 저장하세요. 이메일 오타가 있으면 가입 직후 계정 메뉴에서 확인하세요.</p>

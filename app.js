@@ -346,7 +346,7 @@
 
       const tagsHtml = (post.tags || []).slice(0, 3).map((t) => `<span class="rounded-full bg-cream px-2.5 py-0.5 text-xs font-medium text-muted">#${escapeHtml(t)}</span>`).join('');
       const imageHtml = post.image
-        ? `<div class="h-48 w-full overflow-hidden bg-sage"><img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.title)}" loading="lazy" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" /></div>`
+        ? `<div class="h-40 w-full overflow-hidden bg-sage"><img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.title)}" loading="lazy" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" /></div>`
         : '';
       const sampleBadge = post.isSample
         ? '<span class="rounded-full bg-[#F3E6DB] px-2 py-0.5 text-xs font-semibold text-forest">안내</span>'
@@ -354,7 +354,7 @@
 
       card.innerHTML = `
         ${imageHtml}
-        <div class="flex flex-1 flex-col p-5">
+        <div class="flex flex-1 flex-col p-4">
           <div class="flex items-center justify-between gap-2">
             <span class="flex items-center gap-1.5">
               <span class="rounded-full bg-sage px-2.5 py-0.5 text-xs font-semibold text-forest">${escapeHtml(post.category)}</span>
@@ -376,8 +376,8 @@
                 <span>💬</span>
                 <span>${post.commentCount}</span>
               </span>
-              <button type="button" data-action="bookmark" data-id="${escapeHtml(post.id)}" aria-label="저장" class="p-1 transition hover:text-forest ${post.bookmarked ? 'text-forest' : ''}">
-                ${post.bookmarked ? '🔖' : '📑'}
+              <button type="button" data-action="bookmark" data-id="${escapeHtml(post.id)}" aria-label="${post.bookmarked ? '저장 해제' : '저장'}" aria-pressed="${post.bookmarked ? 'true' : 'false'}" class="p-1 transition hover:text-forest ${post.bookmarked ? 'text-forest' : 'opacity-40'}">
+                🔖
               </button>
             </div>
           </div>
@@ -1007,6 +1007,7 @@
     finally{submit.disabled=false;}
   });
   document.getElementById('closeLoginModal').addEventListener('click', dismissAuthModal);
+  document.getElementById('cancelLoginBtn').addEventListener('click', dismissAuthModal);
   document.getElementById('loginForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -1290,7 +1291,7 @@
       else if(diffDays>=3) notices.push('최근 7일 중 '+diffDays+'일, '+labels[k]+' 평소와 달랐어요.');
     });
     var todayDiff=Object.keys(labels).filter(function(k){return state[k]==='diff'});
-    if(todayDiff.length>=2 && !notices.length) notices.push('오늘은 '+todayDiff.map(function(k){return labels[k]+detailText(state,k)}).join('·')+' 평소와 달라요.');
+    if(todayDiff.length>=2 && !notices.length) notices.push('오늘은 '+todayDiff.map(function(k){return labels[k].replace(/이$|가$/,'')+detailText(state,k)}).join('·')+' 상태가 평소와 달라요.');
     if(hasConcern(state)) notices.push('우려되는 모습이 기록됐어요. 진단이 아니니, 미루지 말고 수의사에게 상담해 보세요.');
     var ha=document.getElementById('routineHealthAlert');
     if(ha){
@@ -1374,7 +1375,7 @@
     if(s.memo)parts.push('메모: '+s.memo);
     return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' · '+(parts.length?parts.join(', '):'기록 없음');
   }
-  function setMsg(t){var m=document.getElementById('routineMsg');if(m)m.textContent=t;}
+  function setMsg(t){var m=document.getElementById('routineBackupMsg');if(m){m.textContent=t;m.classList.remove('hidden');}var d=document.getElementById('routineBackupDetails');if(d)d.open=true;}
   var vetBtn=document.getElementById('vetSummaryBtn');
   if(vetBtn)vetBtn.addEventListener('click',function(){
     var lines=['[구르미의 하루] 최근 7일 루틴 요약','기록은 보호자 관찰 메모이며 진단이 아닙니다.'];
