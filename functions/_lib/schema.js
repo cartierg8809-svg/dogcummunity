@@ -65,6 +65,8 @@ export function ensureSchema(env) {
       await ensureColumn(env.DB, "reports", "processed_at", "TEXT");
       await ensureColumn(env.DB, "posts", "hidden_at", "TEXT");
       await ensureColumn(env.DB, "comments", "hidden_at", "TEXT");
+      await ensureColumn(env.DB, "posts", "hidden_expires_at", "TEXT");
+      await ensureColumn(env.DB, "comments", "hidden_expires_at", "TEXT");
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_reports_comment ON reports(comment_id)").run();
       // 신고 중복 방지 부분 유니크 인덱스. 기존 중복 행이 있으면 생성만 실패시키고
       // 앱 요청은 계속 진행합니다(중복 차단은 createReport의 NOT EXISTS가 맡음).
@@ -159,6 +161,39 @@ export async function createReport(env, { userId, targetId, targetColumn, action
   ).bind(userId, targetId).first();
   if (duplicate) return { already: true };
   return { limited: true };
+}
+
+// 임시조치(숨김)는 최대 30일입니다. 만료 시각이 지난 숨김은 다음 조회
+// 요청에서 자동으로 복원하고, 복원 기록을 moderation_actions에 남깁니다.
+// 만료 시각이 없는 기존 숨김 행은 숨긴 시각+30일로 채워 같은 규칙을 적용합니다.
+// 정리가 실패해도 본 요청은 막지 않습니다.
+export async function expireModeration(env) {
+  try {
+    for (const [table, type] of [["posts", "post"], ["comments", "comment"]]) {
+      await env.DB.prepare(
+        `UPDATE ${table} SET hidden_expires_at=datetime(hidden_at,'+30 days') WHERE hidden_at IS NOT NULL AND hidden_expires_at IS NULL`
+      ).run();
+      const restored = await env.DB.prepare(
+        `UPDATE ${table} SET hidden_at=NULL, hidden_expires_at=NULL WHERE hidden_at IS NOT NULL AND hidden_expires_at<=datetime('now') RETURNING id`
+      ).all();
+      const rows = restored.results || [];
+      if (rows.length) {
+        const col = type === "post" ? "post_id" : "comment_id";
+        const stmts = [];
+        for (const row of rows) {
+          stmts.push(env.DB.prepare(
+            "INSERT INTO moderation_actions(id,target_type,target_id,action,expires_at) VALUES(?,?,?,'restore',NULL)"
+          ).bind(crypto.randomUUID(), type, row.id));
+          stmts.push(env.DB.prepare(
+            `UPDATE reports SET status='restored',processed_at=CURRENT_TIMESTAMP WHERE ${col}=? AND status='temporary_action'`
+          ).bind(row.id));
+        }
+        await env.DB.batch(stmts);
+      }
+    }
+  } catch (error) {
+    console.warn("[moderation] expired temporary hide cleanup failed", error instanceof Error ? error.name : "Unknown");
+  }
 }
 
 // 이미지 행 삭제 + R2 객체 정리 (실패해도 DB 삭제는 진행)

@@ -1,9 +1,10 @@
 import { currentUser, isCrossOrigin, isAdminUser } from "../_lib/auth.js";
-import { ensureSchema, deleteImageRow, consumeContentRateLimit, createContentIpRateLimitKey, cleanupExpiredContentRateLimits } from "../_lib/schema.js";
+import { ensureSchema, deleteImageRow, consumeContentRateLimit, createContentIpRateLimitKey, cleanupExpiredContentRateLimits, expireModeration } from "../_lib/schema.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 const categories=["질문·고민","건강·영양","훈련·산책","일상·놀이","미용·용품","입양·생활팁","기타"];
 export async function onRequest({request,env}) {
   await ensureSchema(env);
+  await expireModeration(env);
   if(isCrossOrigin(request))return json({error:"허용되지 않은 요청 출처입니다."},403);
   if(request.method==="GET"){
     const url=new URL(request.url), q=(url.searchParams.get("q")||"").trim().slice(0,80), category=url.searchParams.get("category");

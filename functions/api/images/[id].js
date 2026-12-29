@@ -1,5 +1,5 @@
 import { currentUser, isCrossOrigin, isAdminUser } from "../../_lib/auth.js";
-import { ensureSchema, deleteImageRow } from "../../_lib/schema.js";
+import { ensureSchema, deleteImageRow, expireModeration } from "../../_lib/schema.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
@@ -7,6 +7,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 
 export async function onRequest({ request, env, params }) {
   await ensureSchema(env);
+  await expireModeration(env);
   const id = String(params.id || "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "사진을 찾을 수 없어요." }, 404);
   const image = await env.DB.prepare(

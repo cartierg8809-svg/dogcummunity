@@ -1,5 +1,5 @@
 import { hashPassword, verifyPassword, sha256, sessionCookie, currentUser, isAdminUser, adminEmails, isCrossOrigin, SESSION_SECONDS } from "../../_lib/auth.js";
-import { ensureSchema, deleteImageRow } from "../../_lib/schema.js";
+import { ensureSchema } from "../../_lib/schema.js";
 
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), { status, headers: { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store", ...headers } });
 const id = () => crypto.randomUUID();
@@ -151,8 +151,11 @@ async function handleAuthRequest({ request, env, params }) {
       return json({ok:true});
     }
     const myImages = await env.DB.prepare("SELECT id,storage,r2_key FROM post_images WHERE user_id=?").bind(me.id).all();
-    for (const img of myImages.results || []) await deleteImageRow(env, img);
+    // 사진 파일(R2)은 DB 삭제가 끝난 뒤 지웁니다. batch가 실패하면
+    // 계정·글·사진이 그대로 남아 다시 시도할 수 있습니다.
     await env.DB.batch([
+      env.DB.prepare("DELETE FROM moderation_actions WHERE (target_type='post' AND target_id IN (SELECT id FROM posts WHERE user_id=?)) OR (target_type='comment' AND target_id IN (SELECT id FROM comments WHERE user_id=?))").bind(me.id,me.id),
+      env.DB.prepare("DELETE FROM post_images WHERE user_id=?").bind(me.id),
       env.DB.prepare("DELETE FROM password_resets WHERE user_id=?").bind(me.id),
       env.DB.prepare("DELETE FROM recovery_codes WHERE user_id=?").bind(me.id),
       env.DB.prepare("DELETE FROM reports WHERE comment_id IN (SELECT id FROM comments WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?))").bind(me.id,me.id),
@@ -166,6 +169,11 @@ async function handleAuthRequest({ request, env, params }) {
       env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(me.id),
       env.DB.prepare("DELETE FROM users WHERE id=?").bind(me.id)
     ]);
+    if (env.PHOTOS) {
+      for (const img of myImages.results || []) {
+        if (img.storage === "r2" && img.r2_key) { try { await env.PHOTOS.delete(img.r2_key); } catch {} }
+      }
+    }
     return json({ok:true},200,{ "Set-Cookie":sessionCookie("",0) });
   }
   if (action === "reissue-recovery-code") {
@@ -199,13 +207,20 @@ async function handleAuthRequest({ request, env, params }) {
     const stored = await env.DB.prepare("SELECT code_hash FROM recovery_codes WHERE user_id=?").bind(user.id).first();
     if (!stored || !timingSafeEqual(stored.code_hash, await recoveryCodeHash(user.id, code))) return json(genericError,401);
     const newCode = generateRecoveryCode();
-    await env.DB.batch([
-      env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(await hashPassword(newPassword), user.id),
-      env.DB.prepare("UPDATE recovery_codes SET code_hash=?,created_at=? WHERE user_id=?")
-        .bind(await recoveryCodeHash(user.id, normalizeRecoveryCode(newCode)), Math.floor(Date.now()/1000), user.id),
-      env.DB.prepare("UPDATE password_resets SET used_at=? WHERE user_id=? AND used_at IS NULL").bind(Math.floor(Date.now()/1000), user.id),
-      env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id)
+    const newHash = await recoveryCodeHash(user.id, normalizeRecoveryCode(newCode));
+    // 같은 코드를 동시에 제출해도 한 번만 성공하도록, 기존 해시가 그대로일
+    // 때만 새 해시로 교체하고 그 교체가 성공한 경우에만 비밀번호를 바꿉니다.
+    const results = await env.DB.batch([
+      env.DB.prepare("UPDATE recovery_codes SET code_hash=?,created_at=? WHERE user_id=? AND code_hash=?")
+        .bind(newHash, Math.floor(Date.now()/1000), user.id, stored.code_hash),
+      env.DB.prepare("UPDATE users SET password_hash=? WHERE id=? AND EXISTS (SELECT 1 FROM recovery_codes WHERE user_id=? AND code_hash=?)")
+        .bind(await hashPassword(newPassword), user.id, user.id, newHash),
+      env.DB.prepare("UPDATE password_resets SET used_at=? WHERE user_id=? AND used_at IS NULL AND EXISTS (SELECT 1 FROM recovery_codes WHERE user_id=? AND code_hash=?)")
+        .bind(Math.floor(Date.now()/1000), user.id, user.id, newHash),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id=? AND EXISTS (SELECT 1 FROM recovery_codes WHERE user_id=? AND code_hash=?)")
+        .bind(user.id, user.id, newHash)
     ]);
+    if (!results[0]?.meta?.changes) return json(genericError,401);
     return json({ok:true, recoveryCode: newCode});
   }
   if (action === "request-password-reset" || action === "reset-password") {

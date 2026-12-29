@@ -1,8 +1,9 @@
 import { currentUser, isCrossOrigin, isAdminUser } from "../../../_lib/auth.js";
-import { ensureSchema, consumeContentRateLimit, createReport, createContentIpRateLimitKey, cleanupExpiredContentRateLimits } from "../../../_lib/schema.js";
+import { ensureSchema, consumeContentRateLimit, createReport, createContentIpRateLimitKey, cleanupExpiredContentRateLimits, expireModeration } from "../../../_lib/schema.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 export async function onRequest({request,env,params}){
  await ensureSchema(env);
+ await expireModeration(env);
  if(isCrossOrigin(request))return json({error:"허용되지 않은 요청 출처입니다."},403);
  const postId=String(params.id||"");
  if(request.method==="GET"){

@@ -972,7 +972,7 @@
     document.getElementById('accountDeleteConfirmWrap').classList.toggle('hidden',action!=='delete-account');
     const desc={
       'delete-optional-info':'현재 비밀번호를 입력하면 연령대·성별·직업·지역 및 선택 동의로 저장된 보호자·반려동물 정보를 삭제합니다. 계정과 게시글은 유지됩니다.',
-      'delete-account':'회원 탈퇴를 진행합니다. 계정과 게시글·댓글·사진 등 연결된 정보가 삭제되며 되돌릴 수 없습니다.',
+      'delete-account':'회원 탈퇴를 진행합니다. 계정과 게시글·댓글·사진 등 연결된 정보가 삭제되며 되돌릴 수 없습니다. 서버 데이터베이스 백업에는 삭제 전 상태가 최대 7일 남을 수 있고, 이 기기 브라우저에 저장된 루틴 기록은 탈퇴해도 지워지지 않으니 필요하면 브라우저 사이트 데이터를 지워 주세요.',
       'reissue-recovery-code':'현재 비밀번호를 확인한 뒤 새 복구 코드를 발급합니다. 기존 복구 코드는 즉시 사용할 수 없게 됩니다.'
     };
     document.getElementById('accountActionDescription').textContent=desc[action]||'현재 비밀번호를 입력해 주세요.';
@@ -1232,7 +1232,11 @@
 (function(){
   function dayKey(d){return 'pogeun-routine-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
   function load(d){try{return JSON.parse(localStorage.getItem(dayKey(d)))||{}}catch(e){return{}}}
-  var today=new Date(); var key=dayKey(today); var state=load(today);
+  var today=new Date(); var editingDate=new Date(today); var key=dayKey(today); var state=load(today);
+  var selectedDate=null; var deleteArmed=false; var pendingImport=null;
+  function isToday(d){return dayKey(d)===dayKey(today);}
+  function dateLabel(d){return isToday(d)?'오늘':(d.getMonth()+1)+'월 '+d.getDate()+'일';}
+  function existingRecordKeys(){var keys=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^pogeun-routine-\d{4}-\d{2}-\d{2}$/.test(k)){try{if(hasRecord(JSON.parse(localStorage.getItem(k))||{}))keys.push(k);}catch(e){}}}return keys;}
   var lastNoticeKey=null;
   var labels={appetite:'식욕이',energy:'활력이',stool:'배변이',vomit:'구토가'}; var condKeys=['appetite','energy','stool'];
   var detailOptions={appetite:['조금 남김','반 이상 남김','안 먹음'],stool:['무름','설사','안 쌈','색 이상'],vomit:['1회','2회 이상','거품','사료'],energy:['적음','축 처짐']};
@@ -1243,6 +1247,10 @@
   function hasRecord(s){return ['walk','meal','water'].some(function(k){return !!s[k]})||Object.keys(labels).some(function(k){return s[k]==='same'||s[k]==='diff'})||!!(s.memo&&String(s.memo).trim());}
   function save(){try{Object.keys(labels).forEach(function(k){if(state[k]!=='diff')delete state[k+'Detail'];});Object.keys(state).forEach(function(k){if(!state[k])delete state[k]});if(!state.walk)delete state.walkMin;if(hasRecord(state))localStorage.setItem(key,JSON.stringify(state));else localStorage.removeItem(key);}catch(e){}}
   function render(){
+    var titleEl=document.getElementById('routineTitle');
+    if(titleEl)titleEl.textContent=isToday(editingDate)?'🐾 오늘 하루 루틴 기록':'🐾 '+dateLabel(editingDate)+' 기록 수정 중';
+    var banner=document.getElementById('routineEditBanner');
+    if(banner){banner.classList.toggle('hidden',isToday(editingDate));var bt=document.getElementById('routineEditBannerText');if(bt)bt.textContent=dateLabel(editingDate)+' 기록을 수정하고 있어요. 체크하면 그 날짜에 저장돼요.';}
     document.querySelectorAll('.routine-btn').forEach(function(b){
       var on=!!state[b.dataset.routine];
       b.setAttribute('aria-pressed', on?'true':'false');
@@ -1270,6 +1278,7 @@
       var on=String(state.walkMin||'')===b.dataset.min;
       b.style.background=on?'#EAF3EC':'';b.style.borderColor=on?'#4A7C59':'';b.setAttribute('aria-pressed',on?'true':'false');
       b.setAttribute('aria-label','산책 시간 '+(b.dataset.min==='30'?'30분 이상':b.dataset.min+'분')+(on?', 선택됨':''));
+      b.textContent=(on?'✓ ':'')+(b.dataset.min==='30'?'30분+':b.dataset.min+'분');
     });
     var wms=document.getElementById('walkMinStatus');
     if(wms) wms.textContent=state.walk?(state.walkMin?('산책 시간 '+(String(state.walkMin)==='30'?'30분 이상':state.walkMin+'분')+' 선택됨'):'산책 시간을 골라 주세요'):'';
@@ -1277,7 +1286,7 @@
     if(memo && document.activeElement!==memo) memo.value=state.memo||'';
     var n=['walk','meal','water'].filter(function(k){return state[k]}).length;
     var m=document.getElementById('routineMsg');
-    if(m) m.textContent=n?('오늘 '+n+'가지 챙겼어요. 수고하셨어요.'):'';
+    if(m) m.textContent=n?(dateLabel(editingDate)+' '+n+'가지 챙겼어요. 수고하셨어요.'):'';
     // 최근 7일 요약
     var days=[]; for(var i=6;i>=0;i--){var d=new Date(today); d.setDate(today.getDate()-i); days.push(load(d));}
     var recorded=days.filter(function(s){return hasRecord(s)}).length;
@@ -1295,20 +1304,20 @@
     if(hasConcern(state)) notices.push('우려되는 모습이 기록됐어요. 진단이 아니니, 미루지 말고 수의사에게 상담해 보세요.');
     var ha=document.getElementById('routineHealthAlert');
     if(ha){
-      if(todayDiff.length>=2 || hasConcern(state) || state.vomit==='diff'){
-        ha.textContent='⚠️ 오늘 '+todayDiff.map(function(k){return labels[k].replace(/이$|가$/,'')}).join('·')+' 상태가 평소와 달라요. 이 기록은 진단이 아니에요. 하루 더 지켜보지 말고, 미루지 말고 수의사에게 상담해 보세요. 호흡이 힘들거나 쓰러지는 등 응급으로 보이면 즉시 동물병원에 가세요.';
+      if(todayDiff.length>=2 || hasConcern(state)){
+        ha.textContent='⚠️ '+dateLabel(editingDate)+' '+todayDiff.map(function(k){return labels[k].replace(/이$|가$/,'')+detailText(state,k)}).join('·')+' 상태가 평소와 달라요. 이 기록은 진단이 아니에요. 하루 더 지켜보지 말고, 미루지 말고 수의사에게 상담해 보세요. 호흡이 힘들거나 쓰러지는 등 응급으로 보이면 즉시 동물병원에 가세요.';
         ha.classList.remove('hidden');
       } else if(todayDiff.length===1){
-        ha.textContent='오늘 '+labels[todayDiff[0]]+' 평소와 달라요. 이 기록은 진단이 아니에요. 걱정이 이어지거나 심해지면 수의사에게 상담해 보세요.';
+        ha.textContent=dateLabel(editingDate)+' '+labels[todayDiff[0]]+' 평소와 달라요'+detailText(state,todayDiff[0])+'. 이 기록은 진단이 아니에요. 기록이 없는 항목은 평소 같다는 뜻이 아니에요. 걱정이 이어지거나 심해지면 수의사에게 상담해 보세요.';
         ha.classList.remove('hidden');
       } else { ha.textContent=''; ha.classList.add('hidden'); }
     }
     var w=document.getElementById('routineWeek');
     if(w){
       var dots=days.map(function(s){var diff=Object.keys(labels).some(function(k){return s[k]==='diff'});return diff?'🟠':(hasRecord(s)?'🟢':'⚪')}).join(' ');
-      var html='<b class="text-ink">최근 7일</b> · 기록한 날 '+recorded+'일<br><span aria-label="최근 7일 상태">'+dots+'</span> <span class="text-xs">🟢 기록 · 🟠 평소와 다름</span><br>🦮 산책 '+counts.walk+'일 · 🍚 밥 '+counts.meal+'일 · 💧 물 '+counts.water+'일';
+      var html='<b class="text-ink">최근 7일</b> · 기록한 날 '+recorded+'일<br><span aria-label="최근 7일 상태">'+dots+'</span> <span class="text-xs">🟢 기록 · 🟠 평소와 다름 · ⚪ 기록 없음</span><br>🦮 산책 '+counts.walk+'일 · 🍚 밥 '+counts.meal+'일 · 💧 물 '+counts.water+'일';
       if(notices.length) html+='<br><span class="font-semibold text-[#9A6B2F]">🌿 '+notices.join(' ')+' 이 기록은 진단이 아니에요. 우려 징후가 있거나 이어지면 수의사에게 상담해 보세요.</span>';
-      else if(recorded>=3) html+='<br>평소와 크게 다른 모습은 없어요.';
+      else if(recorded>=3) html+='<br>기록된 날 중 평소와 다름으로 표시된 날은 없어요. 기록 없는 날(⚪)은 평소 같다는 뜻이 아니에요.';
       else html+='<br>며칠 기록하면 변화를 알아차리기 쉬워요.';
       w.innerHTML=html;
       var noticeKey=notices.join('|');
@@ -1337,9 +1346,8 @@
         +'<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;margin-top:6px"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>'
         +'<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px 2px;text-align:center;margin-top:2px">'+cells+'</div>'
         +'<div class="mt-2"><span class="text-xs">🟢 기록 · 🟠 평소와 다름 · ⚪ 기록 없음(흐린 ⚪는 아직 오지 않은 날)</span><br>🦮 산책 '+mCounts.walk+'일 · 🍚 밥 '+mCounts.meal+'일 · 💧 물 '+mCounts.water+'일'+(mDiff?' · 평소와 달랐던 날 '+mDiff+'일':'')+'</div>'
-        +'<p id="routineDayDetail" class="mt-2 rounded-2xl bg-cream px-3 py-2 text-xs leading-5" role="status">날짜를 누르면 그날 기록을 보여줘요.</p>'
-        +'<p class="mt-1 text-xs leading-4">점수는 없어요. 이 기기 기록이며 진단이 아니에요.</p>';
-      monthEl.querySelectorAll('.cal-day-btn').forEach(function(b){b.addEventListener('click',function(){var dd=new Date(year,month,Number(b.dataset.date));var el=document.getElementById('routineDayDetail');if(el)el.textContent=fmtDay(dd,load(dd));});});
+        +'<p class="mt-1 text-xs leading-4">점수는 없어요. 날짜를 누르면 그날 기록을 보고 수정·삭제할 수 있어요. 이 기기 기록이며 진단이 아니에요.</p>';
+      monthEl.querySelectorAll('.cal-day-btn').forEach(function(b){b.addEventListener('click',function(){showDayDetail(new Date(year,month,Number(b.dataset.date)));});});
     }
   }
   document.querySelectorAll('.routine-btn').forEach(function(b){
@@ -1375,6 +1383,50 @@
     if(s.memo)parts.push('메모: '+s.memo);
     return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' · '+(parts.length?parts.join(', '):'기록 없음');
   }
+  function showDayDetail(d){
+    selectedDate=new Date(d); deleteArmed=false;
+    var wrap=document.getElementById('routineDayDetailWrap');
+    var el=document.getElementById('routineDayDetail');
+    var delBtn=document.getElementById('routineDayDeleteBtn');
+    if(delBtn)delBtn.textContent='이 날짜 기록 삭제';
+    if(el)el.textContent=fmtDay(d,load(d))+(hasRecord(load(d))?'':' · 수정 버튼을 누르면 이 날짜에 기록할 수 있어요.');
+    if(wrap)wrap.classList.remove('hidden');
+  }
+  function switchEditingDate(d){
+    editingDate=new Date(d); key=dayKey(editingDate); state=load(editingDate); activeCond=null; render();
+  }
+  var backTodayBtn=document.getElementById('routineBackTodayBtn');
+  if(backTodayBtn)backTodayBtn.addEventListener('click',function(){switchEditingDate(today);});
+  var dayEditBtn=document.getElementById('routineDayEditBtn');
+  if(dayEditBtn)dayEditBtn.addEventListener('click',function(){
+    if(!selectedDate)return;
+    switchEditingDate(selectedDate);
+    var titleEl=document.getElementById('routineTitle');
+    if(titleEl&&titleEl.scrollIntoView)titleEl.scrollIntoView({behavior:'smooth',block:'center'});
+  });
+  var dayDeleteBtn=document.getElementById('routineDayDeleteBtn');
+  if(dayDeleteBtn)dayDeleteBtn.addEventListener('click',function(){
+    if(!selectedDate)return;
+    var k=dayKey(selectedDate);
+    if(!hasRecord(load(selectedDate))){showDayDetail(selectedDate);var el0=document.getElementById('routineDayDetail');if(el0)el0.textContent=fmtDay(selectedDate,{})+' · 삭제할 기록이 없어요.';return;}
+    if(!deleteArmed){
+      deleteArmed=true; dayDeleteBtn.textContent='정말 삭제 (되돌릴 수 없어요)';
+      var el1=document.getElementById('routineDayDetail');
+      if(el1)el1.textContent=dateLabel(selectedDate)+' 기록만 삭제해요. 다른 날짜는 그대로예요. 한 번 더 누르면 삭제돼요.';
+      return;
+    }
+    try{localStorage.removeItem(k);}catch(e){}
+    deleteArmed=false; dayDeleteBtn.textContent='이 날짜 기록 삭제';
+    if(dayKey(editingDate)===k){state={};activeCond=null;}
+    render(); showDayDetail(selectedDate);
+    var el2=document.getElementById('routineDayDetail');
+    if(el2)el2.textContent=dateLabel(selectedDate)+' 기록을 삭제했어요. 다른 날짜 기록은 그대로예요.';
+  });
+  var dayCloseBtn=document.getElementById('routineDayCloseBtn');
+  if(dayCloseBtn)dayCloseBtn.addEventListener('click',function(){
+    var wrap=document.getElementById('routineDayDetailWrap'); if(wrap)wrap.classList.add('hidden');
+    selectedDate=null; deleteArmed=false;
+  });
   function setMsg(t){var m=document.getElementById('routineBackupMsg');if(m){m.textContent=t;m.classList.remove('hidden');}var d=document.getElementById('routineBackupDetails');if(d)d.open=true;}
   var vetBtn=document.getElementById('vetSummaryBtn');
   if(vetBtn)vetBtn.addEventListener('click',function(){
@@ -1393,31 +1445,84 @@
     var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='gurumi-routine-backup.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
     setMsg('기록 '+Object.keys(data.records).length+'일치를 내보냈어요.');
   });
+  function cleanImportRecord(v){
+    if(!v||typeof v!=='object'||Array.isArray(v))return null;
+    var clean={};
+    ['walk','meal','water'].forEach(function(x){if(v[x]===true)clean[x]=true;});
+    if([10,20,30].indexOf(v.walkMin)>=0&&clean.walk)clean.walkMin=v.walkMin;
+    Object.keys(labels).forEach(function(x){if(v[x]==='same'||v[x]==='diff')clean[x]=v[x];if(clean[x]==='diff'&&detailOptions[x].indexOf(v[x+'Detail'])>=0)clean[x+'Detail']=v[x+'Detail'];});
+    if(typeof v.memo==='string'&&v.memo.trim())clean.memo=v.memo.trim().slice(0,80);
+    return hasRecord(clean)?clean:null;
+  }
+  function validDateKey(k){
+    var m=/^pogeun-routine-(\d{4})-(\d{2})-(\d{2})$/.exec(k); if(!m)return false;
+    var d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));
+    return d.getFullYear()===Number(m[1])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[3]);
+  }
+  function hideImportPreview(){
+    pendingImport=null;
+    var prev=document.getElementById('routineImportPreview');
+    if(prev)prev.classList.add('hidden');
+  }
   var impBtn=document.getElementById('routineImportBtn'), impFile=document.getElementById('routineImportFile');
   if(impBtn&&impFile){
     impBtn.addEventListener('click',function(){impFile.click();});
     impFile.addEventListener('change',function(){
-      var f=impFile.files&&impFile.files[0]; if(!f)return;
-      if(f.size>1024*1024){setMsg('파일이 너무 커요. 백업 파일인지 확인해 주세요.');impFile.value='';return;}
-      f.text().then(function(t){
-        var data=JSON.parse(t), rec=data&&data.records;
-        if(!rec||typeof rec!=='object')throw new Error('bad');
-        var n=0;
+      var f=impFile.files&&impFile.files[0]; impFile.value=''; if(!f)return;
+      hideImportPreview();
+      if(f.size>1024*1024){setMsg('파일이 너무 커요. 백업 파일인지 확인해 주세요. 기존 기록은 그대로예요.');return;}
+      f.text().then(function(text){
+        var data=JSON.parse(text), rec=data&&data.records;
+        if(!rec||typeof rec!=='object'||Array.isArray(rec))throw new Error('bad');
+        var cleaned={}, skipped=0;
         Object.keys(rec).forEach(function(k){
-          if(!/^pogeun-routine-\d{4}-\d{2}-\d{2}$/.test(k))return;
-          var v=rec[k]; if(!v||typeof v!=='object'||Array.isArray(v))return;
-          var clean={};
-          ['walk','meal','water'].forEach(function(x){if(v[x]===true)clean[x]=true;});
-          if([10,20,30].indexOf(v.walkMin)>=0&&clean.walk)clean.walkMin=v.walkMin;
-          Object.keys(labels).forEach(function(x){if(v[x]==='same'||v[x]==='diff')clean[x]=v[x];if(clean[x]==='diff'&&detailOptions[x].indexOf(v[x+'Detail'])>=0)clean[x+'Detail']=v[x+'Detail'];});
-          if(typeof v.memo==='string'&&v.memo.trim())clean.memo=v.memo.trim().slice(0,80);
-          if(hasRecord(clean)){localStorage.setItem(k,JSON.stringify(clean));n++;}
+          if(!validDateKey(k)){skipped++;return;}
+          var clean=cleanImportRecord(rec[k]);
+          if(clean)cleaned[k]=clean; else skipped++;
         });
-        state=load(today);activeCond=null;render();setMsg('기록 '+n+'일치를 불러왔어요.');
-      }).catch(function(){setMsg('불러오지 못했어요. 구르미 기록 백업 파일인지 확인해 주세요.');});
-      impFile.value='';
+        var fileKeys=Object.keys(cleaned);
+        if(!fileKeys.length)throw new Error('empty');
+        var existingKeys=existingRecordKeys();
+        var overwriteKeys=fileKeys.filter(function(k){return existingKeys.indexOf(k)>=0;});
+        var newKeys=fileKeys.filter(function(k){return existingKeys.indexOf(k)<0;});
+        var keepCount=existingKeys.filter(function(k){return fileKeys.indexOf(k)<0;}).length;
+        pendingImport=cleaned;
+        var prev=document.getElementById('routineImportPreview');
+        var prevText=document.getElementById('routineImportPreviewText');
+        if(prevText)prevText.textContent='불러오기 전에 확인해 주세요. 지금 이 기기 기록 '+existingKeys.length+'일치, 파일 기록 '+fileKeys.length+'일치예요. 같은 날짜 '+overwriteKeys.length+'일치는 파일 내용으로 바뀌고, 새 날짜 '+newKeys.length+'일치가 추가돼요. 파일에 없는 기존 '+keepCount+'일치는 그대로 둡니다.'+(skipped?' 형식이 맞지 않는 '+skipped+'건은 건너뜁니다.':'')+' 되돌리려면 취소하고 먼저 기록 내보내기로 지금 기록을 저장해 주세요.';
+        if(prev)prev.classList.remove('hidden');
+        var details=document.getElementById('routineBackupDetails'); if(details)details.open=true;
+      }).catch(function(){hideImportPreview();setMsg('불러오지 못했어요. 구르미 기록 백업 파일인지 확인해 주세요. 기존 기록은 그대로예요.');});
     });
   }
+  var impConfirmBtn=document.getElementById('routineImportConfirmBtn');
+  if(impConfirmBtn)impConfirmBtn.addEventListener('click',function(){
+    if(!pendingImport)return;
+    var cleaned=pendingImport;
+    // 실패하면 기존 기록으로 되돌리기 위해 덮어쓸 날짜의 원래 값을 보관합니다.
+    var backup={};
+    Object.keys(cleaned).forEach(function(k){backup[k]=localStorage.getItem(k);});
+    try{
+      Object.keys(cleaned).forEach(function(k){localStorage.setItem(k,JSON.stringify(cleaned[k]));});
+    }catch(e){
+      Object.keys(backup).forEach(function(k){
+        try{ if(backup[k]===null)localStorage.removeItem(k); else localStorage.setItem(k,backup[k]); }catch(e2){}
+      });
+      hideImportPreview();
+      setMsg('불러오기에 실패해 기존 기록을 그대로 유지했어요.');
+      return;
+    }
+    var n=Object.keys(cleaned).length;
+    hideImportPreview();
+    state=load(editingDate); activeCond=null; render();
+    if(selectedDate)showDayDetail(selectedDate);
+    setMsg('기록 '+n+'일치를 불러왔어요. 같은 날짜만 파일 내용으로 바뀌었고, 파일에 없는 날짜는 그대로예요.');
+  });
+  var impCancelBtn=document.getElementById('routineImportCancelBtn');
+  if(impCancelBtn)impCancelBtn.addEventListener('click',function(){
+    hideImportPreview();
+    setMsg('불러오기를 취소했어요. 기존 기록은 그대로예요.');
+  });
 
   render();
 })();

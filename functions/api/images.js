@@ -65,6 +65,74 @@ function dimensions(bytes, type) {
   return null;
 }
 
+// 서버에서도 메타데이터(EXIF 위치·촬영 정보, 텍스트·XMP)를 제거합니다.
+// 화면(캔버스 재인코딩)을 거치지 않고 API로 직접 올려도 위치 정보가
+// 저장·공개되지 않게 하기 위해서입니다. 구조가 깨진 파일은 null을 반환합니다.
+function stripMetadata(bytes, type) {
+  try {
+    if (type === "image/jpeg") {
+      const out = [0xff, 0xd8];
+      let i = 2;
+      while (i + 4 <= bytes.length) {
+        if (bytes[i] !== 0xff) return null;
+        let marker = bytes[i + 1];
+        while (marker === 0xff && i + 2 < bytes.length) { i++; marker = bytes[i + 1]; }
+        if (marker === 0xda) { // SOS부터는 이미지 데이터 그대로
+          for (; i < bytes.length; i++) out.push(bytes[i]);
+          return new Uint8Array(out);
+        }
+        if (marker === 0xd9) { out.push(0xff, 0xd9); return new Uint8Array(out); }
+        const len = (bytes[i + 2] << 8) + bytes[i + 3];
+        if (len < 2 || i + 2 + len > bytes.length) return null;
+        // APP1(EXIF·XMP), APP12, APP13(포토샵), COM(주석) 제거
+        if (![0xe1, 0xec, 0xed, 0xfe].includes(marker)) {
+          for (let j = i; j < i + 2 + len; j++) out.push(bytes[j]);
+        }
+        i += 2 + len;
+      }
+      return null;
+    }
+    if (type === "image/png") {
+      const keep = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "sBIT", "bKGD", "pHYs"]);
+      const out = [...bytes.slice(0, 8)];
+      let i = 8, seenIdat = false, seenIend = false;
+      while (i + 12 <= bytes.length) {
+        const len = ((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3]) >>> 0;
+        const name = String.fromCharCode(bytes[i + 4], bytes[i + 5], bytes[i + 6], bytes[i + 7]);
+        if (i + 12 + len > bytes.length) return null;
+        if (name === "IDAT") seenIdat = true;
+        if (name === "IEND") seenIend = true;
+        // eXIf·tEXt·zTXt·iTXt 등 메타데이터 청크는 버립니다.
+        if (keep.has(name)) for (let j = i; j < i + 12 + len; j++) out.push(bytes[j]);
+        i += 12 + len;
+        if (name === "IEND") break;
+      }
+      return seenIdat && seenIend ? new Uint8Array(out) : null;
+    }
+    if (type === "image/webp") {
+      const chunks = [];
+      let i = 12;
+      while (i + 8 <= bytes.length) {
+        const name = String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+        const len = (bytes[i + 4] | (bytes[i + 5] << 8) | (bytes[i + 6] << 16) | (bytes[i + 7] << 24)) >>> 0;
+        const total = 8 + len + (len % 2);
+        if (i + total > bytes.length) return null;
+        if (name !== "EXIF" && name !== "XMP ") {
+          const chunk = [...bytes.slice(i, i + total)];
+          if (name === "VP8X" && chunk.length > 8) chunk[8] &= ~(0x08 | 0x04); // EXIF·XMP 플래그 해제
+          chunks.push(...chunk);
+        }
+        i += total;
+      }
+      if (!chunks.length) return null;
+      const body = chunks.length + 4; // "WEBP" + 청크
+      const head = [0x52, 0x49, 0x46, 0x46, body & 255, (body >> 8) & 255, (body >> 16) & 255, (body >> 24) & 255, 0x57, 0x45, 0x42, 0x50];
+      return new Uint8Array([...head, ...chunks]);
+    }
+  } catch {}
+  return null;
+}
+
 export async function onRequest({ request, env }) {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (isCrossOrigin(request)) return json({ error: "허용되지 않은 요청 출처입니다." }, 403);
@@ -82,12 +150,16 @@ export async function onRequest({ request, env }) {
   if (file.size === 0 || file.size > MAX_BYTES) return json({ error: "사진은 1.9MB 이하만 올릴 수 있어요." }, 413);
 
   const buffer = await file.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
-  const kind = sniff(bytes);
+  const rawBytes = new Uint8Array(buffer);
+  const kind = sniff(rawBytes);
   if (!kind) return json({ error: "JPG·PNG·WebP 사진만 올릴 수 있어요." }, 415);
-  const dim = dimensions(bytes, kind.type);
-  if (dim && (dim.w > 8000 || dim.h > 8000 || dim.w * dim.h > MAX_PIXELS))
+  const dim = dimensions(rawBytes, kind.type);
+  // 크기 정보를 읽을 수 없는 파일은 실제 사진이 아니거나 깨진 파일로 보고 거부합니다.
+  if (!dim || !dim.w || !dim.h) return json({ error: "사진 파일을 확인해 주세요. JPG·PNG·WebP 사진만 올릴 수 있어요." }, 415);
+  if (dim.w > 8000 || dim.h > 8000 || dim.w * dim.h > MAX_PIXELS)
     return json({ error: "사진 해상도가 너무 커요. 조금 줄여서 올려 주세요." }, 413);
+  const bytes = stripMetadata(rawBytes, kind.type);
+  if (!bytes) return json({ error: "사진 파일을 확인해 주세요. JPG·PNG·WebP 사진만 올릴 수 있어요." }, 415);
 
   const today = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM post_images WHERE user_id=? AND created_at >= datetime('now','-1 day')"
@@ -110,14 +182,14 @@ export async function onRequest({ request, env }) {
   if (env.PHOTOS) {
     // R2 바인딩이 연결되면 자동으로 R2에 저장합니다.
     const key = `posts/${user.id}/${id}.${kind.ext}`;
-    await env.PHOTOS.put(key, buffer, { httpMetadata: { contentType: kind.type } });
+    await env.PHOTOS.put(key, bytes, { httpMetadata: { contentType: kind.type } });
     await env.DB.prepare(
       "INSERT INTO post_images(id,user_id,storage,r2_key,content_type,size) VALUES(?,?,'r2',?,?,?)"
     ).bind(id, user.id, key, kind.type, bytes.length).run();
   } else {
     await env.DB.prepare(
       "INSERT INTO post_images(id,user_id,storage,content_type,size,data) VALUES(?,?,'d1',?,?,?)"
-    ).bind(id, user.id, kind.type, bytes.length, buffer).run();
+    ).bind(id, user.id, kind.type, bytes.length, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)).run();
   }
   return json({ ok: true, id, url: `/api/images/${id}` }, 201);
 }

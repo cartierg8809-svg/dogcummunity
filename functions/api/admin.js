@@ -1,5 +1,5 @@
 import { currentUser, isAdminUser, isCrossOrigin } from "../_lib/auth.js";
-import { ensureSchema, deleteImageRow } from "../_lib/schema.js";
+import { ensureSchema, deleteImageRow, expireModeration } from "../_lib/schema.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -8,6 +8,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 
 export async function onRequest({ request, env }) {
   await ensureSchema(env);
+  await expireModeration(env);
   if (request.method !== "GET" && request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (isCrossOrigin(request)) return json({ error: "허용되지 않은 요청 출처입니다." }, 403);
 
@@ -45,7 +46,7 @@ export async function onRequest({ request, env }) {
 
   const where = q ? "WHERE u.display_name LIKE ? OR u.email LIKE ?" : "";
   const memberQuery = `SELECT u.id, u.display_name, u.email, u.created_at,
-    p.age_group, p.gender, p.occupation, p.region,
+    CASE WHEN p.demographics_consent=1 THEN p.age_group END age_group, CASE WHEN p.demographics_consent=1 THEN p.gender END gender, CASE WHEN p.demographics_consent=1 THEN p.occupation END occupation, CASE WHEN p.demographics_consent=1 THEN p.region END region,
     (SELECT COUNT(*) FROM pets x WHERE x.user_id=u.id) pet_count,
     (SELECT COUNT(*) FROM posts x WHERE x.user_id=u.id) post_count,
     (SELECT COUNT(*) FROM comments x WHERE x.user_id=u.id) comment_count
@@ -154,8 +155,8 @@ async function handleAction({ request, env }) {
     const label = isPost ? "게시글" : "댓글";
     const upd = await env.DB.prepare(
       hide
-        ? `UPDATE ${table} SET hidden_at=CURRENT_TIMESTAMP WHERE id=? AND hidden_at IS NULL`
-        : `UPDATE ${table} SET hidden_at=NULL WHERE id=? AND hidden_at IS NOT NULL`
+        ? `UPDATE ${table} SET hidden_at=CURRENT_TIMESTAMP, hidden_expires_at=datetime('now','+30 days') WHERE id=? AND hidden_at IS NULL`
+        : `UPDATE ${table} SET hidden_at=NULL, hidden_expires_at=NULL WHERE id=? AND hidden_at IS NOT NULL`
     ).bind(id).run();
     if (upd.meta?.changes) {
       const expires = hide ? new Date(Date.now()+30*864e5).toISOString() : null;
