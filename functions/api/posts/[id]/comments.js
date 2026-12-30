@@ -32,6 +32,10 @@ export async function onRequest({request,env,params}){
   }
   const body=String(b.body||"").trim();if(body.length<1||body.length>1500)return json({error:"댓글은 1~1500자로 입력해 주세요."},400);
   const post=await env.DB.prepare("SELECT id,hidden_at FROM posts WHERE id=?").bind(postId).first();if(!post||post.hidden_at)return json({error:"게시글을 찾을 수 없습니다."},404);
+  // 중복 등록 방지: 같은 회원이 같은 글에 같은 댓글을 60초 안에 다시 보내면
+  // 새 댓글을 만들지 않고 먼저 등록된 댓글을 돌려줍니다(도배 제한 횟수 미소모).
+  const duplicate=await env.DB.prepare("SELECT id FROM comments WHERE post_id=? AND user_id=? AND body=? AND created_at>=datetime('now','-60 seconds') ORDER BY created_at DESC LIMIT 1").bind(postId,user.id,body).first();
+  if(duplicate)return json({ok:true,id:duplicate.id,duplicate:true});
   const rate=await consumeContentRateLimit(env,user.id,"comment_create",8,300);
   if(!rate.allowed)return json({error:"댓글 작성이 너무 잦아요. 잠시 후 다시 시도해 주세요.",retryAfterSeconds:rate.retryAfterSeconds},429);
   const ipKey=await createContentIpRateLimitKey(env,request.headers.get("CF-Connecting-IP"));
@@ -40,7 +44,14 @@ export async function onRequest({request,env,params}){
    if(!ipRate.allowed)return json({error:"이 네트워크에서 댓글 작성 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.",retryAfterSeconds:ipRate.retryAfterSeconds},429);
   }
   await cleanupExpiredContentRateLimits(env);
-  const commentId=crypto.randomUUID();await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body) VALUES(?,?,?,?)").bind(commentId,postId,user.id,body).run();
+  const commentId=crypto.randomUUID();
+  // 동시 중복 요청 경합 방지: 같은 내용의 최근 댓글이 없을 때만 한 문장으로 삽입합니다.
+  const inserted=await env.DB.prepare("INSERT INTO comments(id,post_id,user_id,body) SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM comments WHERE post_id=? AND user_id=? AND body=? AND created_at>=datetime('now','-60 seconds')) RETURNING id").bind(commentId,postId,user.id,body,postId,user.id,body).first();
+  if(!inserted){
+    const existing=await env.DB.prepare("SELECT id FROM comments WHERE post_id=? AND user_id=? AND body=? AND created_at>=datetime('now','-60 seconds') ORDER BY created_at DESC LIMIT 1").bind(postId,user.id,body).first();
+    if(existing)return json({ok:true,id:existing.id,duplicate:true});
+    return json({error:"댓글을 등록하지 못했어요. 잠시 후 다시 시도해 주세요."},500);
+  }
   return json({ok:true,id:commentId},201);
  }
  if(request.method==="DELETE"){

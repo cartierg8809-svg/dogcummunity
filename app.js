@@ -429,14 +429,24 @@
   }
 
   // 글 주소: /?post=<id> 딥링크. 신고 안내의 "글 주소"와 같은 주소를 복사·공유합니다.
+  // 글을 열 때 history 항목을 쌓아 폰 뒤로가기가 이전 페이지로 나가지 않고 글만 닫게 합니다.
   function postUrl(id) { return location.origin + '/?post=' + encodeURIComponent(id); }
+  function postParamUrl(id) {
+    const params = new URLSearchParams(location.search);
+    if (id) params.set('post', id); else params.delete('post');
+    const query = params.toString();
+    return location.pathname + (query ? '?' + query : '');
+  }
   function syncPostParam(id) {
+    try { history.replaceState(history.state, '', postParamUrl(id)); } catch (e) {}
+  }
+  // 딥링크로 바로 들어온 경우: 현재 항목을 목록으로 바꾸고 글 항목을 위에 쌓아
+  // 뒤로가기 한 번으로 목록으로 돌아오게 합니다.
+  function pushPostHistory(id, fromDeepLink) {
     try {
-      const params = new URLSearchParams(location.search);
-      if (id) params.set('post', id); else params.delete('post');
-      const query = params.toString();
-      history.replaceState(null, '', location.pathname + (query ? '?' + query : ''));
-    } catch (e) {}
+      if (fromDeepLink) history.replaceState({ gurumiPost: null }, '', postParamUrl(null));
+      history.pushState({ gurumiPost: id }, '', postParamUrl(id));
+    } catch (e) { syncPostParam(id); }
   }
   let deepLinkHandled = false;
   function openDeepLinkedPost() {
@@ -449,15 +459,20 @@
       const sample = SAMPLE_POSTS.find((p) => p.id === id);
       if (sample) posts = [...posts, { ...sample, tags: sample.tags || [], isSample: true, bookmarked: bookmarks.includes(sample.id) }];
     }
-    if (posts.some((p) => p.id === id)) openDetailModal(id);
+    if (posts.some((p) => p.id === id)) openDetailModal(id, { fromDeepLink: true });
     else { syncPostParam(null); showToast('글을 찾을 수 없어요. 삭제됐거나 임시조치 중인 글일 수 있어요.'); }
   }
 
-  async function openDetailModal(id) {
+  async function openDetailModal(id, opts) {
     const post = posts.find((p) => p.id === id);
     if (!post) return;
+    const modalEl = document.getElementById('detailModal');
+    const alreadyOpen = currentDetailId === id && !modalEl.classList.contains('hidden');
     currentDetailId = id;
-    syncPostParam(id);
+    // 새로 여는 경우에만 history를 쌓습니다. 댓글 등록 후 새로고침(alreadyOpen)과
+    // 뒤로/앞으로가기(popstate)로 여는 경우는 쌓지 않습니다.
+    if (!alreadyOpen && !(opts && opts.fromHistory)) pushPostHistory(id, !!(opts && opts.fromDeepLink));
+    else if (alreadyOpen) syncPostParam(id);
     const isSample = !!post.isSample;
 
     const imageWrap = document.getElementById('detailImageWrap');
@@ -513,22 +528,47 @@
     if (closeBtn) closeBtn.focus();
   }
 
-  function closeDetailModal() {
+  function hideDetailModal() {
     const modal = document.getElementById('detailModal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
     modal.setAttribute('aria-hidden', 'true');
     currentDetailId = null;
+  }
+  function closeDetailModal() {
+    const wasOpen = currentDetailId !== null;
+    hideDetailModal();
+    if (!wasOpen) return;
+    // 글 열 때 쌓은 history 항목이 현재 항목이면 뒤로가기로 그 항목을 소비합니다.
+    // 실제 닫힘 상태는 popstate가 주소와 맞춰 확정합니다.
+    if (history.state && history.state.gurumiPost) { try { history.back(); return; } catch (e) {} }
     syncPostParam(null);
   }
+  // 폰 뒤로가기/앞으로가기: 주소의 ?post= 값에 맞춰 글 창을 열고 닫습니다.
+  window.addEventListener('popstate', () => {
+    const id = new URLSearchParams(location.search).get('post');
+    if (!id) { if (currentDetailId !== null) hideDetailModal(); return; }
+    if (id === currentDetailId) return;
+    if (posts.some((p) => p.id === id)) { openDetailModal(id, { fromHistory: true }); return; }
+    const sample = SAMPLE_POSTS.find((p) => p.id === id);
+    if (sample) {
+      posts = [...posts, { ...sample, tags: sample.tags || [], isSample: true, bookmarked: bookmarks.includes(sample.id) }];
+      openDetailModal(id, { fromHistory: true });
+      return;
+    }
+    hideDetailModal();
+  });
 
+  const likeInFlight = new Set();
   async function toggleLike(id) {
+    if (likeInFlight.has(id)) return;
     const target = posts.find((p) => p.id === id);
     if (target && target.isSample) {
       showToast('안내용 예시 글에는 좋아요를 남길 수 없어요 🙂');
       return;
     }
     if (!currentUser) return openLogin();
+    likeInFlight.add(id);
     try {
       const d = await api('/api/posts/' + id + '/reaction', {});
       const post = posts.find((p) => p.id === id);
@@ -542,6 +582,7 @@
         document.getElementById('detailLikeBtn').classList.toggle('text-rose-500', !!d.liked);
       }
     } catch (e) { showToast(e.message); }
+    finally { likeInFlight.delete(id); }
   }
 
   let authMode = 'login';
@@ -797,11 +838,14 @@
     if (currentPhotoId) setPhotoPreview('/api/images/' + currentPhotoId);
     updateHealthWarning();
   });
-  document.getElementById('detailDeleteBtn').addEventListener('click', async () => {
-    const id = currentDetailId; if (!id) return;
+  let detailDeleteInFlight = false;
+  document.getElementById('detailDeleteBtn').addEventListener('click', async (e) => {
+    const id = currentDetailId; if (!id || detailDeleteInFlight) return;
     if (!window.confirm('이 글을 삭제할까요? 댓글·좋아요도 함께 삭제되며 되돌릴 수 없어요.')) return;
+    detailDeleteInFlight = true; e.currentTarget.disabled = true;
     try { await api('/api/posts', { id }, 'DELETE'); closeDetailModal(); await loadPosts(); showToast('글을 삭제했어요.'); }
-    catch (e) { showToast(e.message); }
+    catch (err) { showToast(err.message); }
+    finally { detailDeleteInFlight = false; e.currentTarget.disabled = false; }
   });
   // ---------------- PWA: 홈 화면에 앱으로 설치 ----------------
   let deferredInstallPrompt = null;
@@ -964,15 +1008,16 @@
   document.getElementById('closeReportModal').addEventListener('click',closeReportModal);
   document.getElementById('cancelReportBtn').addEventListener('click',closeReportModal);
   document.getElementById('reportModal').addEventListener('click',e=>{if(e.target.id==='reportModal')closeReportModal();});
+  let reportInFlight=false;
   document.getElementById('reportForm').addEventListener('submit',async e=>{
-    e.preventDefault();if(!reportTargetType||!reportTargetId)return;
+    e.preventDefault();if(!reportTargetType||!reportTargetId||reportInFlight)return;reportInFlight=true;
     const payload={reason:document.getElementById('reportReason').value,detail:document.getElementById('reportDetail').value.trim()};
     const submit=e.currentTarget.querySelector('button[type="submit"]');submit.disabled=true;
     try{
       const endpoint=reportTargetType==='comment'?'/api/posts/'+reportPostId+'/comments':'/api/posts/'+reportTargetId+'/report';
       const body=reportTargetType==='comment'?{...payload,action:'report',commentId:reportTargetId}:payload;
       const d=await api(endpoint,body);closeReportModal();showToast(d.already?'이미 신고한 내용이에요.':'신고가 접수됐어요. 확인 후 조치할게요.');
-    }catch(err){showToast(err.message);}finally{submit.disabled=false;}
+    }catch(err){showToast(err.message);}finally{submit.disabled=false;reportInFlight=false;}
   });
   document.getElementById('closeWriteModal').addEventListener('click', closeWriteModal);
   document.getElementById('cancelWriteBtn').addEventListener('click', closeWriteModal);
@@ -1029,10 +1074,11 @@
     const input=document.getElementById('accountPassword');input.type=input.type==='password'?'text':'password';
     document.getElementById('toggleAccountPassword').textContent=input.type==='password'?'보기':'숨기기';
   });
+  let accountActionInFlight=false;
   document.getElementById('accountActionForm').addEventListener('submit',async e=>{
-    e.preventDefault();if(!pendingAccountAction)return;
+    e.preventDefault();if(!pendingAccountAction||accountActionInFlight)return;accountActionInFlight=true;
     if(pendingAccountAction==='delete-account'&&!document.getElementById('accountDeleteConfirm').checked){
-      const msg=document.getElementById('accountActionMessage');msg.textContent='탈퇴에 따른 데이터 삭제 내용을 확인해 주세요.';msg.classList.remove('hidden');return;
+      const msg=document.getElementById('accountActionMessage');msg.textContent='탈퇴에 따른 데이터 삭제 내용을 확인해 주세요.';msg.classList.remove('hidden');accountActionInFlight=false;return;
     }
     const submit=document.getElementById('accountActionSubmit');submit.disabled=true;
     try{
@@ -1045,7 +1091,7 @@
         if(deleting){currentUser='';isAdmin=false;updateAuthUI();await loadPosts();showToast('탈퇴가 완료됐어요.');}else showToast('선택정보를 삭제했어요.');
       }
     }catch(err){const msg=document.getElementById('accountActionMessage');msg.textContent=err.message||'요청을 처리하지 못했습니다.';msg.classList.remove('hidden');}
-    finally{submit.disabled=false;}
+    finally{submit.disabled=false;accountActionInFlight=false;}
   });
   document.getElementById('closeLoginModal').addEventListener('click', dismissAuthModal);
   document.getElementById('cancelLoginBtn').addEventListener('click', dismissAuthModal);
@@ -1198,8 +1244,10 @@
     if (currentDetailId) toggleBookmark(currentDetailId);
   });
 
+  let commentInFlight = false;
   document.getElementById('commentForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (commentInFlight) return;
     const id = currentDetailId;
     const input = document.getElementById('commentInput');
     const text = input.value.trim();
@@ -1207,25 +1255,31 @@
     const target = posts.find((p) => p.id === id);
     if (target && target.isSample) return;
     if (!currentUser) return openLogin();
+    commentInFlight = true;
+    const submit = e.currentTarget.querySelector('button[type="submit"]');
+    const originalLabel = submit.textContent;
+    submit.disabled = true; submit.textContent = '등록 중...';
     try {
-      await api('/api/posts/' + id + '/comments', { body: text });
+      const d = await api('/api/posts/' + id + '/comments', { body: text });
       input.value = '';
       await loadPosts();
       await openDetailModal(id);
-      showToast('댓글을 남겼어요 💬');
+      showToast(d.duplicate ? '이미 등록된 댓글이에요 💬' : '댓글을 남겼어요 💬');
     } catch (err) { showToast(err.message); }
+    finally { commentInFlight = false; submit.disabled = false; submit.textContent = originalLabel; }
   });
 
   document.getElementById('detailCommentsList').addEventListener('click', async (e) => {
     const reportBtn=e.target.closest('button[data-report-comment]');
     if(reportBtn&&currentDetailId){openReportModal('comment',reportBtn.dataset.reportComment,currentDetailId);return;}
     const btn=e.target.closest('button[data-delete-comment]');
-    if(!btn||!currentDetailId)return;
+    if(!btn||!currentDetailId||btn.disabled)return;
     if(!confirm('이 댓글을 삭제할까요?'))return;
+    btn.disabled=true;
     try{
       await api('/api/posts/'+currentDetailId+'/comments',{id:btn.dataset.deleteComment},'DELETE');
       await loadPosts();await openDetailModal(currentDetailId);showToast('댓글을 삭제했어요.');
-    }catch(err){showToast(err.message);}
+    }catch(err){showToast(err.message);btn.disabled=false;}
   });
 
   document.getElementById('postPhoto').addEventListener('change', (e) => {
@@ -1241,21 +1295,29 @@
     document.getElementById('postPhoto').value = '';
     setPhotoPreview(null);
   });
+  let writeInFlight = false;
   document.getElementById('writeForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (writeInFlight) return;
+    writeInFlight = true;
+    const submit = e.currentTarget.querySelector('button[type="submit"]');
+    const originalLabel = submit.textContent;
+    submit.disabled = true; submit.textContent = '등록 중...';
     const value = (id) => document.getElementById(id).value.trim();
     try {
       const payload={ category: value('postCategory'), title: value('postTitle'), body: value('postContent') };
       if (pendingPhotoFile) payload.imageId = await uploadPhoto(pendingPhotoFile);
       else if (editingPostId && removeCurrentPhoto) payload.imageId = null;
-      if (editingPostId) await api('/api/posts', { id: editingPostId, ...payload }, 'PATCH'); else await api('/api/posts', payload);
+      let result;
+      if (editingPostId) result = await api('/api/posts', { id: editingPostId, ...payload }, 'PATCH'); else result = await api('/api/posts', payload);
       e.target.reset();
       closeWriteModal();
       activeCategory = '전체';
       updateCategoryTabsUI();
       await loadPosts();
-      showToast('소중한 이야기가 저장되었어요! 🐾');
+      showToast(result && result.duplicate ? '이미 등록된 글이에요 🐾' : '소중한 이야기가 저장되었어요! 🐾');
     } catch (err) { showToast(err.message); }
+    finally { writeInFlight = false; submit.disabled = false; submit.textContent = originalLabel; }
   });
 
   // ---------------- PWA: Service Worker 등록 ----------------

@@ -25,6 +25,11 @@ export async function onRequest({request,env}) {
     let b;try{b=await request.json()}catch{return json({error:"잘못된 요청입니다."},400)}
     const title=String(b.title||"").trim(), body=String(b.body||"").trim(), category=String(b.category||"기타");
     if(title.length<2||title.length>100||body.length<2||body.length>5000||!categories.includes(category))return json({error:"제목, 내용 또는 카테고리를 확인해 주세요."},400);
+    // 중복 등록 방지: 같은 회원이 같은 제목·내용·카테고리를 60초 안에 다시 보내면
+    // (연달아 누르기, 네트워크 재시도) 새 글을 만들지 않고 먼저 등록된 글을 돌려줍니다.
+    // 도배 제한 횟수도 소모하지 않습니다.
+    const duplicate=await env.DB.prepare("SELECT id FROM posts WHERE user_id=? AND category=? AND title=? AND body=? AND created_at>=datetime('now','-60 seconds') ORDER BY created_at DESC LIMIT 1").bind(user.id,category,title,body).first();
+    if(duplicate)return json({ok:true,id:duplicate.id,duplicate:true});
     const rate = await consumeContentRateLimit(env, user.id, "post_create", 5, 600);
     if (!rate.allowed) return json({error:"게시글 작성이 너무 잦아요. 잠시 후 다시 시도해 주세요.",retryAfterSeconds:rate.retryAfterSeconds},429);
     const ipKey = await createContentIpRateLimitKey(env, request.headers.get("CF-Connecting-IP"));
@@ -39,9 +44,14 @@ export async function onRequest({request,env}) {
       if(!img)return json({error:"첨부한 사진을 확인해 주세요."},400);
     }
     const postId=crypto.randomUUID();
-    const stmts=[env.DB.prepare("INSERT INTO posts(id,user_id,category,title,body,image_id) VALUES(?,?,?,?,?,?)").bind(postId,user.id,category,title,body,imageId)];
-    if(imageId)stmts.push(env.DB.prepare("UPDATE post_images SET post_id=? WHERE id=? AND user_id=? AND post_id IS NULL").bind(postId,imageId,user.id));
-    await env.DB.batch(stmts);
+    // 동시 중복 요청 경합 방지: 같은 내용의 최근 글이 없을 때만 한 문장으로 삽입합니다.
+    const inserted=await env.DB.prepare("INSERT INTO posts(id,user_id,category,title,body,image_id) SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM posts WHERE user_id=? AND category=? AND title=? AND body=? AND created_at>=datetime('now','-60 seconds')) RETURNING id").bind(postId,user.id,category,title,body,imageId,user.id,category,title,body).first();
+    if(!inserted){
+      const existing=await env.DB.prepare("SELECT id FROM posts WHERE user_id=? AND category=? AND title=? AND body=? AND created_at>=datetime('now','-60 seconds') ORDER BY created_at DESC LIMIT 1").bind(user.id,category,title,body).first();
+      if(existing)return json({ok:true,id:existing.id,duplicate:true});
+      return json({error:"글을 등록하지 못했어요. 잠시 후 다시 시도해 주세요."},500);
+    }
+    if(imageId)await env.DB.prepare("UPDATE post_images SET post_id=? WHERE id=? AND user_id=? AND post_id IS NULL").bind(postId,imageId,user.id).run();
     return json({ok:true,id:postId},201);
   }
   if(request.method==="PATCH"||request.method==="DELETE"){
