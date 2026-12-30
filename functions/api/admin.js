@@ -28,7 +28,7 @@ export async function onRequest({ request, env }) {
   const limit = 25;
   const offset = (page - 1) * limit;
 
-  const [totals, ageGroups, genders, occupations, regions, petStats, reportCount] = await Promise.all([
+  const [totals, ageGroups, petStats, reportCount] = await Promise.all([
     env.DB.prepare(`SELECT
       (SELECT COUNT(*) FROM users) AS members,
       (SELECT COUNT(*) FROM users WHERE created_at >= datetime('now','-7 days')) AS new_members_7d,
@@ -37,16 +37,13 @@ export async function onRequest({ request, env }) {
       (SELECT COUNT(*) FROM pets) AS pets
     `).first(),
     env.DB.prepare("SELECT COALESCE(age_group,'미입력') label, COUNT(*) count FROM member_profiles WHERE demographics_consent=1 GROUP BY age_group ORDER BY count DESC").all(),
-    env.DB.prepare("SELECT COALESCE(gender,'미입력') label, COUNT(*) count FROM member_profiles WHERE demographics_consent=1 GROUP BY gender ORDER BY count DESC").all(),
-    env.DB.prepare("SELECT COALESCE(occupation,'미입력') label, COUNT(*) count FROM member_profiles WHERE demographics_consent=1 GROUP BY occupation ORDER BY count DESC").all(),
-    env.DB.prepare("SELECT COALESCE(region,'미입력') label, COUNT(*) count FROM member_profiles WHERE demographics_consent=1 GROUP BY region ORDER BY count DESC LIMIT 15").all(),
     env.DB.prepare("SELECT species, COUNT(*) count FROM pets GROUP BY species ORDER BY count DESC").all(),
     env.DB.prepare("SELECT COUNT(*) count FROM reports WHERE status IS NULL").first()
   ]);
 
   const where = q ? "WHERE u.display_name LIKE ? OR u.email LIKE ?" : "";
   const memberQuery = `SELECT u.id, u.display_name, u.email, u.created_at,
-    CASE WHEN p.demographics_consent=1 THEN p.age_group END age_group, CASE WHEN p.demographics_consent=1 THEN p.gender END gender, CASE WHEN p.demographics_consent=1 THEN p.occupation END occupation, CASE WHEN p.demographics_consent=1 THEN p.region END region,
+    CASE WHEN p.demographics_consent=1 THEN p.age_group END age_group,
     (SELECT COUNT(*) FROM pets x WHERE x.user_id=u.id) pet_count,
     (SELECT COUNT(*) FROM posts x WHERE x.user_id=u.id) post_count,
     (SELECT COUNT(*) FROM comments x WHERE x.user_id=u.id) comment_count
@@ -90,9 +87,6 @@ export async function onRequest({ request, env }) {
     stats: { ...totals, reports: reportCount?.count || 0 },
     demographics: {
       ageGroups: ageGroups.results || [],
-      genders: genders.results || [],
-      occupations: occupations.results || [],
-      regions: regions.results || [],
       pets: petStats.results || []
     },
     members: members.results || [],

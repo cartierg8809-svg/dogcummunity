@@ -67,7 +67,7 @@
         <div class="mt-4 overflow-x-auto rounded-xl border border-[#f2e9e1]">
           <table class="w-full min-w-[820px] text-left text-sm">
             <thead class="bg-[#fbf6ef] text-xs text-[#796b60]">
-              <tr><th class="px-3 py-3">닉네임</th><th class="px-3 py-3">이메일</th><th class="px-3 py-3">가입일</th><th class="px-3 py-3">연령대</th><th class="px-3 py-3">성별</th><th class="px-3 py-3">직업군</th><th class="px-3 py-3">지역</th><th class="px-3 py-3">반려동물</th><th class="px-3 py-3">글</th><th class="px-3 py-3">댓글</th></tr>
+              <tr><th class="px-3 py-3">닉네임</th><th class="px-3 py-3">이메일</th><th class="px-3 py-3">가입일</th><th class="px-3 py-3">연령대</th><th class="px-3 py-3">반려동물</th><th class="px-3 py-3">글</th><th class="px-3 py-3">댓글</th></tr>
             </thead>
             <tbody id="members"></tbody>
           </table>
@@ -157,7 +157,7 @@
       $("adminEmail").textContent = d.admin?.email || "";
       const cards = [["전체 회원",d.stats.members],["최근 7일 가입",d.stats.new_members_7d],["게시글",d.stats.posts],["댓글",d.stats.comments],["신고",d.stats.reports]];
       $("stats").innerHTML = cards.map(([label,value]) => `<div class="rounded-2xl border border-[#eadfd3] bg-white p-4"><p class="text-xs text-[#796b60]">${label}</p><p class="mt-2 text-2xl font-bold">${Number(value||0).toLocaleString()}</p></div>`).join("");
-      $("members").innerHTML = d.members.map(m => `<tr class="border-t border-[#f2e9e1]"><td class="px-3 py-3 font-semibold">${esc(m.display_name)}</td><td class="px-3 py-3 text-xs text-[#796b60]">${esc(m.email || "-")}</td><td class="px-3 py-3 text-xs">${date(m.created_at)}</td><td class="px-3 py-3">${esc(m.age_group || "-")}</td><td class="px-3 py-3">${esc(m.gender || "-")}</td><td class="px-3 py-3">${esc(m.occupation || "-")}</td><td class="px-3 py-3">${esc(m.region || "-")}</td><td class="px-3 py-3">${m.pet_count}</td><td class="px-3 py-3">${m.post_count ?? 0}</td><td class="px-3 py-3">${m.comment_count ?? 0}</td></tr>`).join("") || '<tr><td colspan="10" class="py-5 text-center text-[#796b60]">회원이 없습니다.</td></tr>';
+      $("members").innerHTML = d.members.map(m => `<tr class="border-t border-[#f2e9e1]"><td class="px-3 py-3 font-semibold">${esc(m.display_name)}</td><td class="px-3 py-3 text-xs text-[#796b60]">${esc(m.email || "-")}</td><td class="px-3 py-3 text-xs">${date(m.created_at)}</td><td class="px-3 py-3">${esc(m.age_group || "-")}</td><td class="px-3 py-3">${m.pet_count}</td><td class="px-3 py-3">${m.post_count ?? 0}</td><td class="px-3 py-3">${m.comment_count ?? 0}</td></tr>`).join("") || '<tr><td colspan="7" class="py-5 text-center text-[#796b60]">회원이 없습니다.</td></tr>';
       $("memberCount").textContent = `총 ${d.memberTotal}명 · ${page}페이지`;
       $("prev").disabled = page <= 1; $("next").disabled = page * d.pageSize >= d.memberTotal;
 
@@ -175,7 +175,7 @@
         </div>
       </div>`).join("") || '<p class="text-xs text-[#796b60]">게시글이 없습니다.</p>';
 
-      const groups = [["연령대",d.demographics.ageGroups],["성별",d.demographics.genders],["직업군",d.demographics.occupations],["지역",d.demographics.regions],["반려동물",d.demographics.pets]];
+      const groups = [["연령대",d.demographics.ageGroups],["반려동물",d.demographics.pets]];
       $("demographics").innerHTML = groups.map(([title,items]) => `<div><h3 class="mb-1 text-xs font-bold text-[#b86f4b]">${title}</h3>${list(items)}</div>`).join("");
       $("reports").innerHTML = (d.reports || []).map(x => `<div class="rounded-xl bg-[#fbf6ef] p-3">
         <p class="text-xs font-bold text-[#b86f4b]">${x.target_type === "comment" ? "댓글 신고" : "게시글 신고"}</p>
