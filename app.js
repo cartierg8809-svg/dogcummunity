@@ -230,6 +230,7 @@
     }
     buildPosts();
     renderPosts();
+    openDeepLinkedPost();
     const note=document.getElementById('communityNote'); if(note){ if(dbPosts.length===0){note.textContent='아직 실제 이웃 글이 없어요. 가짜 글을 만들지 않아요. 아래 “안내” 글은 예시이며, 첫 질문을 남기면 실제 이야기가 시작돼요.';note.classList.remove('hidden');} else note.classList.add('hidden'); }
   }
 
@@ -427,10 +428,36 @@
     modal.setAttribute('aria-hidden', 'true');
   }
 
+  // 글 주소: /?post=<id> 딥링크. 신고 안내의 "글 주소"와 같은 주소를 복사·공유합니다.
+  function postUrl(id) { return location.origin + '/?post=' + encodeURIComponent(id); }
+  function syncPostParam(id) {
+    try {
+      const params = new URLSearchParams(location.search);
+      if (id) params.set('post', id); else params.delete('post');
+      const query = params.toString();
+      history.replaceState(null, '', location.pathname + (query ? '?' + query : ''));
+    } catch (e) {}
+  }
+  let deepLinkHandled = false;
+  function openDeepLinkedPost() {
+    if (deepLinkHandled) return;
+    const id = new URLSearchParams(location.search).get('post');
+    if (!id) { deepLinkHandled = true; return; }
+    deepLinkHandled = true;
+    if (!posts.some((p) => p.id === id)) {
+      // 목록에 안 보이는 안내용 예시 글 주소도 열 수 있게 임시로 넣습니다.
+      const sample = SAMPLE_POSTS.find((p) => p.id === id);
+      if (sample) posts = [...posts, { ...sample, tags: sample.tags || [], isSample: true, bookmarked: bookmarks.includes(sample.id) }];
+    }
+    if (posts.some((p) => p.id === id)) openDetailModal(id);
+    else { syncPostParam(null); showToast('글을 찾을 수 없어요. 삭제됐거나 임시조치 중인 글일 수 있어요.'); }
+  }
+
   async function openDetailModal(id) {
     const post = posts.find((p) => p.id === id);
     if (!post) return;
     currentDetailId = id;
+    syncPostParam(id);
     const isSample = !!post.isSample;
 
     const imageWrap = document.getElementById('detailImageWrap');
@@ -492,6 +519,7 @@
     modal.classList.remove('flex');
     modal.setAttribute('aria-hidden', 'true');
     currentDetailId = null;
+    syncPostParam(null);
   }
 
   async function toggleLike(id) {
@@ -920,6 +948,19 @@
     reportTargetType='';reportTargetId='';reportPostId='';
   }
   document.getElementById('detailReportBtn').addEventListener('click',()=>{if(currentDetailId)openReportModal('post',currentDetailId);});
+  document.getElementById('detailCopyLinkBtn').addEventListener('click', async () => {
+    if (!currentDetailId) return;
+    const url = postUrl(currentDetailId);
+    try { await navigator.clipboard.writeText(url); showToast('글 주소를 복사했어요.'); return; } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = url; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      const copied = document.execCommand('copy');
+      ta.remove();
+      showToast(copied ? '글 주소를 복사했어요.' : '복사가 안 되면 주소창의 주소를 길게 눌러 복사해 주세요.');
+    } catch (e) { showToast('복사가 안 되면 주소창의 주소를 길게 눌러 복사해 주세요.'); }
+  });
   document.getElementById('closeReportModal').addEventListener('click',closeReportModal);
   document.getElementById('cancelReportBtn').addEventListener('click',closeReportModal);
   document.getElementById('reportModal').addEventListener('click',e=>{if(e.target.id==='reportModal')closeReportModal();});
@@ -1344,7 +1385,7 @@
         var isFuture=isCurrentMonth&&date>today.getDate();
         var status=isFuture?'아직 오지 않은 날':(diff?'평소와 다름 기록':(has?'기록 있음':'기록 없음'));
         var ring=(isCurrentMonth&&date===today.getDate())?' outline:2px solid #4A7C59; outline-offset:1px; border-radius:9999px;':'';
-        cells+='<button type="button" class="cal-day-btn" data-date="'+date+'" '+(isFuture?'disabled ':'')+'aria-label="'+(month+1)+'월 '+date+'일 '+status+', 눌러서 상세 보기" title="'+(month+1)+'월 '+date+'일 · '+status+'" style="display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15;min-height:44px;justify-content:center;background:none;border:none;cursor:pointer;'+ring+'"><span aria-hidden="true"'+(isFuture?' style="opacity:.45"':'')+'>'+dot+'</span><span aria-hidden="true" style="font-size:12px">'+date+'</span></button>';
+        cells+='<button type="button" class="cal-day-btn" data-date="'+date+'" '+(isFuture?'disabled ':'')+'aria-label="'+(month+1)+'월 '+date+'일 '+status+(isFuture?'':', 눌러서 상세 보기')+'" title="'+(month+1)+'월 '+date+'일 · '+status+'" style="display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15;min-height:44px;justify-content:center;background:none;border:none;cursor:'+(isFuture?'default':'pointer')+';'+ring+'"><span aria-hidden="true"'+(isFuture?' style="opacity:.45"':'')+'>'+dot+'</span><span aria-hidden="true" style="font-size:12px">'+date+'</span></button>';
       }
       monthEl.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><button type="button" class="month-nav-btn rounded-full border border-[#E9DCCE] bg-white px-3 py-1 font-bold" data-dir="-1" aria-label="이전 달 기록 보기">← 이전 달</button><b class="text-ink">'+year+'년 '+(month+1)+'월 기록</b> · 기록한 날 '+mRecorded+'일<button type="button" class="month-nav-btn rounded-full border border-[#E9DCCE] bg-white px-3 py-1 font-bold" data-dir="1" aria-label="다음 달 기록 보기"'+(isCurrentMonth?' disabled style="opacity:.4"':'')+'>다음 달 →</button></div>'
         +'<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;margin-top:6px"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>'

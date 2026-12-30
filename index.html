@@ -367,6 +367,7 @@
         <a href="/rules.html" class="hover:text-forest">운영 규칙</a>
         <a href="/privacy.html" class="hover:text-forest">개인정보처리방침</a>
         <a href="/terms.html" class="hover:text-forest">이용약관</a>
+        <a href="/moderation.html" class="hover:text-forest">임시조치 공시</a>
         <span>따뜻한 마음으로, 건강한 정보 나눔 🐾</span>
       </div>
     </div>
@@ -461,10 +462,11 @@
           </button>
           <button id="detailEditBtn" type="button" class="hidden items-center gap-1.5 rounded-full border border-[#E9DCCE] px-4 py-1.5 text-xs font-semibold text-ink hover:border-forest hover:text-forest">✏️ 수정</button>
           <button id="detailDeleteBtn" type="button" class="hidden items-center gap-1.5 rounded-full border border-[#E9DCCE] px-4 py-1.5 text-xs font-semibold text-muted hover:border-red-300 hover:text-red-600">🗑️ 삭제</button>
+          <button id="detailCopyLinkBtn" type="button" class="inline-flex items-center gap-1.5 rounded-full border border-[#E9DCCE] px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-forest hover:text-forest"><span>🔗</span><span>주소 복사</span></button>
           <button id="detailReportBtn" type="button" class="inline-flex sm:ml-auto items-center gap-1.5 rounded-full border border-[#E9DCCE] px-4 py-1.5 text-xs font-semibold text-muted transition hover:border-red-300 hover:text-red-600"><span>🚩</span><span>신고</span></button>
         </div>
 
-        <p class="mt-3 text-xs leading-5 text-muted">로그인 없이 권리 침해를 신고하려면 <a class="font-bold text-forest underline" href="mailto:gurumiday.help@gmail.com?subject=%EA%B5%AC%EB%A5%B4%EB%AF%B8%EC%9D%98%20%ED%95%98%EB%A3%A8%20%EA%B6%8C%EB%A6%AC%20%EC%B9%A8%ED%95%B4%20%EC%8B%A0%EA%B3%A0">gurumiday.help@gmail.com</a>으로 글 주소와 내용을 보내 주세요. <a class="underline" href="/rules.html">신고·임시조치 안내</a></p>
+        <p class="mt-3 text-xs leading-5 text-muted">로그인 없이 권리 침해를 신고하려면 <a class="font-bold text-forest underline" href="mailto:gurumiday.help@gmail.com?subject=%EA%B5%AC%EB%A5%B4%EB%AF%B8%EC%9D%98%20%ED%95%98%EB%A3%A8%20%EA%B6%8C%EB%A6%AC%20%EC%B9%A8%ED%95%B4%20%EC%8B%A0%EA%B3%A0">gurumiday.help@gmail.com</a>으로 위 <b class="text-ink">주소 복사</b> 버튼으로 복사한 글 주소와 내용을 보내 주세요. <a class="underline" href="/rules.html">신고·임시조치 안내</a></p>
         <!-- 댓글 영역 -->
         <div class="mt-5">
           <h4 class="text-sm font-bold text-ink">이웃 댓글 (<span id="detailCommentCount">0</span>)</h4>
@@ -497,7 +499,7 @@
           <button type="button" data-clear-input="loginPassword" aria-label="비밀번호 지우기" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs text-muted hover:bg-white">지우기</button>
         </div>
         <div id="recoveryCodeInputWrap" class="relative hidden">
-          <input id="loginRecoveryCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="29" placeholder="복구 코드 (예: ABCD-EFGH-JKMN-PQRS-TUVW)" class="w-full rounded-xl border border-[#E8DCCF] bg-cream px-4 py-2.5 pr-16 text-sm uppercase text-ink focus:border-forest focus:outline-none" />
+          <input id="loginRecoveryCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="29" placeholder="복구 코드 입력" class="w-full rounded-xl border border-[#E8DCCF] bg-cream px-4 py-2.5 pr-16 text-sm uppercase text-ink focus:border-forest focus:outline-none" />
           <button type="button" data-clear-input="loginRecoveryCode" aria-label="복구 코드 지우기" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs text-muted hover:bg-white">지우기</button>
         </div>
         <div id="nicknameInputWrap" class="relative hidden">
@@ -507,16 +509,16 @@
         <details id="signupProfileFields" class="hidden rounded-xl border border-[#E8DCCF] p-4">
           <summary class="cursor-pointer text-sm font-semibold text-ink">보호자·반려동물 정보 (선택)</summary>
           <p class="mt-2 text-xs leading-relaxed text-muted">선택정보 제공에 동의한 경우에만 통계와 커뮤니티 개선 목적으로 저장합니다. 생년월일과 상세 주소는 수집하지 않습니다.</p>
-          <div class="mt-3 grid gap-2 sm:grid-cols-2">
-            <select id="profileAge" class="min-w-0 w-full rounded-lg border border-[#E8DCCF] bg-cream px-3 py-2 text-sm"><option value="">연령대 선택</option><option value="10대">10대 (만 14세 이상)</option><option>20대</option><option>30대</option><option>40대</option><option>50대</option><option>60대 이상</option></select>
+          <div class="mt-3 grid gap-2">
+            <select id="profileAge" aria-label="연령대 (선택)" class="min-w-0 w-full rounded-lg border border-[#E8DCCF] bg-cream px-3 py-2 text-sm"><option value="">연령대 선택</option><option value="10대">10대 (만 14세 이상)</option><option>20대</option><option>30대</option><option>40대</option><option>50대</option><option>60대 이상</option></select>
           </div>
           <div class="mt-3 border-t border-[#F0E6DD] pt-3">
             <p class="text-xs font-semibold text-ink">반려동물 정보 (선택)</p>
-            <div class="mt-2 grid gap-2 sm:grid-cols-2">
-              <div class="relative min-w-0"><input id="petName" maxlength="40" placeholder="반려동물 이름" class="w-full rounded-lg border border-[#E8DCCF] bg-cream px-3 py-2 pr-14 text-sm"><button type="button" data-clear-input="petName" class="absolute right-1 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs text-muted">지우기</button></div>
-              <select id="petSpecies" class="min-w-0 w-full rounded-lg border border-[#E8DCCF] bg-cream px-3 py-2 text-sm"><option value="">동물 종류</option><option value="dog">강아지</option><option value="cat">고양이</option><option value="other">기타</option></select>
-              <div class="relative min-w-0"><input id="petBreed" maxlength="60" placeholder="품종 (예: 포메라니안)" class="w-full rounded-lg border border-[#E8DCCF] bg-cream px-3 py-2 pr-14 text-sm"><button type="button" data-clear-input="petBreed" class="absolute right-1 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs text-muted">지우기</button></div>
-              <select id="petAge" class="min-w-0 w-full rounded-lg border border-[#E8DCCF] bg-cream px-3 py-2 text-sm"><option value="">나이대 선택</option><option>1세 미만</option><option>1~3세</option><option>4~7세</option><option>8~10세</option><option>11세 이상</option><option>모름</option></select>
+            <div class="mt-2 grid gap-2">
+              <div class="relative min-w-0"><input id="petName" maxlength="40" aria-label="반려동물 이름 (선택)" placeholder="반려동물 이름" class="w-full rounded-lg border border-[#E8DCCF] bg-cream px-3 py-2 pr-14 text-sm"><button type="button" data-clear-input="petName" aria-label="반려동물 이름 지우기" class="absolute right-1 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs text-muted">지우기</button></div>
+              <select id="petSpecies" aria-label="동물 종류 (선택)" class="min-w-0 w-full rounded-lg border border-[#E8DCCF] bg-cream px-3 py-2 text-sm"><option value="">동물 종류</option><option value="dog">강아지</option><option value="cat">고양이</option><option value="other">기타</option></select>
+              <div class="relative min-w-0"><input id="petBreed" maxlength="60" aria-label="품종 (선택)" placeholder="품종 (예: 포메라니안)" class="w-full rounded-lg border border-[#E8DCCF] bg-cream px-3 py-2 pr-14 text-sm"><button type="button" data-clear-input="petBreed" aria-label="품종 지우기" class="absolute right-1 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs text-muted">지우기</button></div>
+              <select id="petAge" aria-label="반려동물 나이대 (선택)" class="min-w-0 w-full rounded-lg border border-[#E8DCCF] bg-cream px-3 py-2 text-sm"><option value="">나이대 선택</option><option>1세 미만</option><option>1~3세</option><option>4~7세</option><option>8~10세</option><option>11세 이상</option><option>모름</option></select>
             </div>
           </div>
           <label class="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted"><input id="profileConsent" type="checkbox" class="mt-0.5"><span>선택정보 수집·이용에 동의합니다. 동의하지 않아도 회원가입과 기본 서비스 이용이 가능합니다.</span></label>
@@ -609,11 +611,11 @@
       <div class="mt-4 space-y-3 text-sm">
         <div class="rounded-2xl border border-[#EADFD3] bg-cream p-4">
           <p class="font-bold text-ink">📱 iPhone · iPad (Safari)</p>
-          <p class="mt-1.5 text-xs leading-relaxed text-muted">하단의 <b class="text-ink">공유</b> 버튼(□↑)을 누른 뒤 <b class="text-ink">'홈 화면에 추가'</b>를 선택하세요.</p>
+          <p class="mt-1.5 text-xs leading-relaxed text-muted">하단의 <b class="text-ink"><svg aria-hidden="true" style="display:inline-block;vertical-align:-3px" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="M7 8l5-5 5 5"/><path d="M5 13v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg> 공유</b> 버튼을 누른 뒤 <b class="text-ink">'홈 화면에 추가'</b>를 선택하세요.</p>
         </div>
         <div class="rounded-2xl border border-[#EADFD3] bg-cream p-4">
           <p class="font-bold text-ink">🤖 Android (Chrome)</p>
-          <p class="mt-1.5 text-xs leading-relaxed text-muted">오른쪽 위 <b class="text-ink">⋮ 메뉴</b> → <b class="text-ink">'앱 설치'</b> 또는 <b class="text-ink">'홈 화면에 추가'</b>를 선택하세요.</p>
+          <p class="mt-1.5 text-xs leading-relaxed text-muted">오른쪽 위 <b class="text-ink"><svg aria-hidden="true" style="display:inline-block;vertical-align:-3px" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg> 점 세 개 메뉴</b> → <b class="text-ink">'앱 설치'</b> 또는 <b class="text-ink">'홈 화면에 추가'</b>를 선택하세요.</p>
         </div>
         <div class="rounded-2xl border border-[#EADFD3] bg-cream p-4">
           <p class="font-bold text-ink">💻 PC (Chrome · Edge)</p>
