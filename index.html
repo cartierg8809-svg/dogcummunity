@@ -64,13 +64,13 @@
 
   <!-- 상단 고정 헤더 -->
   <header class="sticky top-0 z-40 border-b border-[#EADFD3] bg-[#FBF6EF]/95 backdrop-blur-md">
-    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-      <a href="#top" class="flex items-center gap-2.5 group">
-        <div class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-forest shadow-sm ring-2 ring-white transition-transform group-hover:scale-105">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-6">
+      <a href="#top" class="flex shrink-0 items-center gap-2 group sm:gap-2.5">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-forest shadow-sm ring-2 ring-white transition-transform group-hover:scale-105">
           <img src="mascot-logo.png" alt="구르미의 하루 마스코트 구르미" class="h-full w-full object-cover bg-white" />
         </div>
         <div class="flex flex-col">
-          <span class="text-lg font-bold tracking-tight text-ink">구르미의 하루</span>
+          <span class="whitespace-nowrap text-base font-bold tracking-tight text-ink sm:text-lg">구르미의 하루</span>
           <span class="hidden text-xs font-medium text-muted sm:block">반려견과 함께하는 하루</span>
         </div>
       </a>
@@ -81,7 +81,7 @@
         <a href="#about" class="transition-colors hover:text-forest">커뮤니티 소개</a>
       </nav>
 
-      <div class="flex items-center gap-2 sm:gap-3">
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-3">
         <span class="hidden sm:block"><button id="installAppBtn" type="button" title="홈 화면에 앱으로 설치" aria-label="홈 화면에 앱으로 설치" class="inline-flex items-center gap-1.5 rounded-full border border-forest/30 bg-white px-3 py-2 text-sm font-semibold text-forest transition hover:border-forest hover:bg-sage">
           <span aria-hidden="true">📲</span>
           <span class="hidden sm:inline">앱 설치</span>
@@ -91,7 +91,7 @@
           <span>글쓰기</span>
         </button>
         <span id="adminLinkSlot"></span>
-        <button id="authBtn" type="button" class="max-w-[7rem] truncate rounded-full bg-forest px-4 py-2 sm:max-w-none text-sm font-semibold text-white shadow-sm transition hover:bg-forest-dark">
+        <button id="authBtn" type="button" class="max-w-[6.5rem] truncate whitespace-nowrap rounded-full bg-forest px-3 py-2 sm:max-w-none sm:px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-dark">
           로그인
         </button>
         <button id="mobileMenuBtn" type="button" aria-label="메뉴 열기" class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#E8DCCF] bg-white text-ink md:hidden">
@@ -379,7 +379,7 @@
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <img loading="lazy" decoding="async" src="post-sit.jpg" alt="구르미" class="h-9 w-9 rounded-full object-cover" />
-          <h3 class="text-lg font-bold text-ink">우리 이야기 남기기</h3>
+          <h3 id="writeModalTitle" class="text-lg font-bold text-ink">우리 이야기 남기기</h3>
         </div>
         <button id="closeWriteModal" type="button" aria-label="닫기" class="grid h-11 w-11 shrink-0 place-items-center rounded-full text-base text-muted hover:bg-gray-100 hover:text-ink"><svg aria-hidden="true" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
@@ -421,7 +421,7 @@
 
         <div class="flex justify-end gap-2 pt-2">
           <button id="cancelWriteBtn" type="button" class="rounded-full border border-[#E8DCCF] px-5 py-2.5 text-sm font-semibold text-muted hover:bg-gray-50">취소</button>
-          <button type="submit" class="rounded-full bg-forest px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-forest-dark">등록하기</button>
+          <button id="writeSubmitBtn" type="submit" class="rounded-full bg-forest px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-forest-dark">등록하기</button>
         </div>
       </form>
     </div>

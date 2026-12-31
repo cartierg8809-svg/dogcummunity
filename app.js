@@ -140,7 +140,7 @@
     return d;
   }
 
-  const formatDate = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString('ko-KR');
+  const formatDate = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
   let dbPosts = [];
   let posts = [];
@@ -255,7 +255,7 @@
       authBtn.title = '';
     }
     // 관리자 링크는 관리자 확인 후에만 DOM에 만듭니다(일반 방문자 화면·소스에 노출 최소화).
-    [['adminLinkSlot','adminLink','inline-flex items-center gap-1.5 rounded-full border border-forest/30 bg-sage px-3 py-2 text-sm font-semibold text-forest','⚙️ 관리자'],
+    [['adminLinkSlot','adminLink','hidden items-center gap-1.5 whitespace-nowrap rounded-full border border-forest/30 bg-sage px-3 py-2 text-sm font-semibold text-forest sm:inline-flex','⚙️ 관리자'],
      ['mobileAdminLinkSlot','mobileAdminLink','flex items-center justify-center gap-1.5 rounded-full border border-forest/30 bg-white px-4 py-2.5 text-sm font-semibold text-forest','⚙️ 관리자 대시보드']].forEach(([slotId,id,cls,label])=>{
       const slot=document.getElementById(slotId); if(!slot) return;
       slot.textContent='';
@@ -283,10 +283,14 @@
       list = list.filter((p) => p.bookmarked);
     }
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
+      const q = searchQuery.trim().toLowerCase().replace(/\s+/g, ' ');
+      const tokens = q.split(' ').filter(Boolean);
       list = list.filter((p) => {
         const haystack = [p.title, p.content, p.author, p.category, ...(p.tags || [])].join(' ').toLowerCase();
-        return haystack.includes(q);
+        if (haystack.includes(q)) return true;
+        // '견종별 케어'처럼 띄어 쓴 검색도 안내 글(제목·태그)과 연결합니다.
+        if ((q.includes('견종별') || q.includes('견종')) && (haystack.includes('견종별') || p.id === 'guide-breed-care')) return true;
+        return tokens.length > 1 && tokens.every((t) => haystack.includes(t));
       });
     }
     // 실제 DB 글이 항상 먼저 표시되고, 안내용 예시 글은 뒤에 정렬됩니다.
@@ -412,6 +416,10 @@
   function openWriteModal() {
     if (!currentUser) { showToast('글을 쓰려면 먼저 로그인해 주세요.'); openLogin(); pendingWriteIntent = 'general'; return; }
     if (!editingPostId) { document.getElementById('writeForm').reset(); resetPhotoState(); }
+    const writeTitle = document.getElementById('writeModalTitle');
+    const writeSubmit = document.getElementById('writeSubmitBtn');
+    if (writeTitle) writeTitle.textContent = editingPostId ? '이야기 수정하기' : '우리 이야기 남기기';
+    if (writeSubmit) writeSubmit.textContent = editingPostId ? '수정 완료' : '등록하기';
     updateHealthWarning();
     const modal = document.getElementById('writeModal');
     modal.classList.remove('hidden');
@@ -1125,16 +1133,25 @@
   const resetParam = new URLSearchParams(location.search).get('reset');
   if (resetParam) { resetToken = resetParam; openLogin('reset-confirm'); }
 
+  function applySearchQuery(value) {
+    searchQuery = value;
+    if (searchQuery.trim()) {
+      activeCategory = '전체';
+      savedOnly = false;
+      const sb = document.getElementById('savedOnlyBtn');
+      if (sb) sb.classList.remove('border-forest', 'text-forest', 'bg-sage');
+      updateCategoryTabsUI();
+    }
+    renderPosts();
+  }
   document.getElementById('searchForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    searchQuery = document.getElementById('searchInput').value;
-    renderPosts();
+    applySearchQuery(document.getElementById('searchInput').value);
     document.getElementById('community').scrollIntoView({ behavior: 'smooth' });
   });
 
   document.getElementById('searchInput').addEventListener('input', (e) => {
-    searchQuery = e.target.value;
-    renderPosts();
+    applySearchQuery(e.target.value);
   });
 
   document.getElementById('clearSearchBtn').addEventListener('click', () => {
@@ -1303,7 +1320,7 @@
     writeInFlight = true;
     const submit = e.currentTarget.querySelector('button[type="submit"]');
     const originalLabel = submit.textContent;
-    submit.disabled = true; submit.textContent = '등록 중...';
+    submit.disabled = true; submit.textContent = editingPostId ? '수정 중...' : '등록 중...';
     const value = (id) => document.getElementById(id).value.trim();
     try {
       const payload={ category: value('postCategory'), title: value('postTitle'), body: value('postContent') };
