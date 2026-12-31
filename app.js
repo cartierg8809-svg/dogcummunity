@@ -201,7 +201,8 @@
   }
 
   function buildPosts() {
-    const sampleLimit = dbPosts.length >= 10 ? 0 : dbPosts.length >= 3 ? 2 : SAMPLE_POSTS.length;
+    // 견종별 케어 안내 글(첫 번째)은 '견종별 케어' 칩의 대상이라 실제 글이 늘어도 항상 남깁니다.
+    const sampleLimit = dbPosts.length >= 10 ? 1 : dbPosts.length >= 3 ? 2 : SAMPLE_POSTS.length;
     posts = [...dbPosts, ...SAMPLE_POSTS.slice(0, sampleLimit)].map((p) => ({
       ...p,
       tags: p.tags || [],

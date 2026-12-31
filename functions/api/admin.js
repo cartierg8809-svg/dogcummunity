@@ -41,7 +41,8 @@ export async function onRequest({ request, env }) {
     env.DB.prepare("SELECT COUNT(*) count FROM reports WHERE status IS NULL").first()
   ]);
 
-  const where = q ? "WHERE u.display_name LIKE ? OR u.email LIKE ?" : "";
+  const like = (v) => "%" + v.replace(/[\\%_]/g, "\\$&") + "%";
+  const where = q ? "WHERE u.display_name LIKE ? ESCAPE '\\' OR u.email LIKE ? ESCAPE '\\'" : "";
   const memberQuery = `SELECT u.id, u.display_name, u.email, u.created_at,
     CASE WHEN p.demographics_consent=1 THEN p.age_group END age_group,
     (SELECT COUNT(*) FROM pets x WHERE x.user_id=u.id) pet_count,
@@ -51,14 +52,14 @@ export async function onRequest({ request, env }) {
     ${where} ORDER BY u.created_at DESC LIMIT ? OFFSET ?`;
   const memberStmt = env.DB.prepare(memberQuery);
   const members = q
-    ? await memberStmt.bind(`%${q}%`, `%${q}%`, limit, offset).all()
+    ? await memberStmt.bind(like(q), like(q), limit, offset).all()
     : await memberStmt.bind(limit, offset).all();
 
   const memberTotal = q
-    ? await env.DB.prepare("SELECT COUNT(*) count FROM users WHERE display_name LIKE ? OR email LIKE ?").bind(`%${q}%`, `%${q}%`).first()
+    ? await env.DB.prepare("SELECT COUNT(*) count FROM users WHERE display_name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\'").bind(like(q), like(q)).first()
     : { count: totals.members };
 
-  const postWhere = postQ ? "WHERE p.title LIKE ? OR p.body LIKE ? OR u.display_name LIKE ?" : "";
+  const postWhere = postQ ? "WHERE p.title LIKE ? ESCAPE '\\' OR p.body LIKE ? ESCAPE '\\' OR u.display_name LIKE ? ESCAPE '\\'" : "";
   const postSql = `SELECT p.id, p.category, p.title, p.created_at, p.hidden_at,
     u.display_name AS author_name, u.email AS author_email,
     (SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) comment_count,
@@ -68,7 +69,7 @@ export async function onRequest({ request, env }) {
     ${postWhere} ORDER BY p.created_at DESC LIMIT 100`;
   const postStmt = env.DB.prepare(postSql);
   const posts = postQ
-    ? await postStmt.bind(`%${postQ}%`, `%${postQ}%`, `%${postQ}%`).all()
+    ? await postStmt.bind(like(postQ), like(postQ), like(postQ)).all()
     : await postStmt.all();
 
   const recentReports = await env.DB.prepare(`SELECT r.id, r.reason, r.created_at, r.post_id, r.comment_id,

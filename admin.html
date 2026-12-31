@@ -60,8 +60,8 @@
             <p class="mt-1 text-xs text-[#796b60]">닉네임 또는 이메일로 검색하고 활동량을 확인합니다. 선택 동의한 통계 항목만 집계합니다.</p>
           </div>
           <form id="searchForm" class="flex w-full gap-2 sm:w-auto">
-            <input id="search" class="min-w-0 flex-1 rounded-lg border border-[#eadfd3] bg-[#fbf6ef] px-3 py-2 text-sm focus:border-[#b86f4b] focus:outline-none sm:w-56 sm:flex-none" placeholder="닉네임 또는 이메일 검색">
-            <button class="shrink-0 rounded-lg bg-[#b86f4b] px-4 py-2 text-sm font-semibold text-white">검색</button>
+            <input id="search" type="search" class="min-w-0 flex-1 rounded-lg border border-[#eadfd3] bg-[#fbf6ef] px-3 py-2 text-sm focus:border-[#b86f4b] focus:outline-none sm:w-56 sm:flex-none" placeholder="닉네임 또는 이메일 검색">
+            <button id="memberSearchBtn" type="submit" class="shrink-0 rounded-lg bg-[#b86f4b] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">검색</button>
           </form>
         </div>
         <div class="mt-4 overflow-x-auto rounded-xl border border-[#f2e9e1]">
@@ -73,7 +73,7 @@
           </table>
         </div>
         <div class="mt-4 flex items-center justify-between text-sm">
-          <span id="memberCount" class="text-xs text-[#796b60] sm:text-sm"></span>
+          <span id="memberCount" class="text-xs text-[#796b60] sm:text-sm" aria-live="polite"></span>
           <div class="flex gap-2">
             <button id="prev" class="rounded-lg border border-[#eadfd3] px-3 py-1.5 disabled:opacity-40">이전</button>
             <button id="next" class="rounded-lg border border-[#eadfd3] px-3 py-1.5 disabled:opacity-40">다음</button>
@@ -89,11 +89,12 @@
             <p class="mt-1 text-xs text-[#796b60]">최근 게시글을 확인하고 부적절한 글을 삭제할 수 있습니다.</p>
           </div>
           <form id="postSearchForm" class="flex w-full gap-2 sm:w-auto">
-            <input id="postSearch" class="min-w-0 flex-1 rounded-lg border border-[#eadfd3] bg-[#fbf6ef] px-3 py-2 text-sm focus:border-[#b86f4b] focus:outline-none sm:w-56 sm:flex-none" placeholder="제목·내용·작성자 검색">
-            <button class="shrink-0 rounded-lg bg-[#b86f4b] px-4 py-2 text-sm font-semibold text-white">검색</button>
+            <input id="postSearch" type="search" class="min-w-0 flex-1 rounded-lg border border-[#eadfd3] bg-[#fbf6ef] px-3 py-2 text-sm focus:border-[#b86f4b] focus:outline-none sm:w-56 sm:flex-none" placeholder="제목·내용·작성자 검색">
+            <button id="postSearchBtn" type="submit" class="shrink-0 rounded-lg bg-[#b86f4b] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">검색</button>
           </form>
         </div>
-        <div class="mt-4 space-y-2.5" id="posts"></div>
+        <p id="postCount" class="mt-3 text-xs text-[#796b60]" aria-live="polite"></p>
+        <div class="mt-2 space-y-2.5" id="posts"></div>
       </section>
 
       <!-- 통계 & 신고 -->
@@ -142,11 +143,18 @@
     $("dashboard").classList.add("hidden");
   }
 
+  let loadSeq = 0;
+  function setSearchBusy(busy) {
+    ["memberSearchBtn","postSearchBtn"].forEach(id => { const b = $(id); if (b) { b.disabled = busy; b.textContent = busy ? "검색 중…" : "검색"; } });
+  }
   async function load() {
+    const seq = ++loadSeq;
     if (!loaded) $("notice").textContent = "관리자 정보를 불러오는 중입니다.";
+    setSearchBusy(true);
     try {
       const r = await fetch("/api/admin?q="+encodeURIComponent(query)+"&postQ="+encodeURIComponent(postQuery)+"&page="+page, {credentials:"same-origin", cache:"no-store"});
       const d = await r.json().catch(() => ({}));
+      if (seq !== loadSeq) return; // 늦게 도착한 이전 응답이 최신 검색 결과를 덮지 않게 합니다.
       if (!r.ok) {
         if (r.status === 401) return showNotice("관리자 계정으로 로그인해야 이 화면을 볼 수 있습니다. 메인 화면에서 관리자 계정으로 로그인한 뒤 다시 열어 주세요.", true);
         if (r.status === 403) return showNotice(d.error || "관리자 권한이 없습니다. 관리자 계정으로 로그인해 주세요.", true);
@@ -158,9 +166,10 @@
       const cards = [["전체 회원",d.stats.members],["최근 7일 가입",d.stats.new_members_7d],["게시글",d.stats.posts],["댓글",d.stats.comments],["신고",d.stats.reports]];
       $("stats").innerHTML = cards.map(([label,value]) => `<div class="rounded-2xl border border-[#eadfd3] bg-white p-4"><p class="text-xs text-[#796b60]">${label}</p><p class="mt-2 text-2xl font-bold">${Number(value||0).toLocaleString()}</p></div>`).join("");
       $("members").innerHTML = d.members.map(m => `<tr class="border-t border-[#f2e9e1]"><td class="px-3 py-3 font-semibold">${esc(m.display_name)}</td><td class="px-3 py-3 text-xs text-[#796b60]">${esc(m.email || "-")}</td><td class="px-3 py-3 text-xs">${date(m.created_at)}</td><td class="px-3 py-3">${esc(m.age_group || "-")}</td><td class="px-3 py-3">${m.pet_count}</td><td class="px-3 py-3">${m.post_count ?? 0}</td><td class="px-3 py-3">${m.comment_count ?? 0}</td></tr>`).join("") || '<tr><td colspan="7" class="py-5 text-center text-[#796b60]">회원이 없습니다.</td></tr>';
-      $("memberCount").textContent = `총 ${d.memberTotal}명 · ${page}페이지`;
+      $("memberCount").textContent = (query ? `검색어 "${query}" · ` : "") + `총 ${d.memberTotal}명 · ${page}페이지`;
       $("prev").disabled = page <= 1; $("next").disabled = page * d.pageSize >= d.memberTotal;
 
+      $("postCount").textContent = (postQuery ? `검색어 "${postQuery}" · ` : "") + `게시글 ${(d.posts || []).length}개`;
       $("posts").innerHTML = (d.posts || []).map(p => `<div class="rounded-xl border border-[#f2e9e1] bg-[#fbf6ef] p-3">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div class="min-w-0 flex-1">
@@ -189,7 +198,12 @@
           ${x.comment_id ? `<button type="button" data-action="delete_comment" data-id="${esc(x.comment_id)}" class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50">댓글 삭제</button>` : ""}
         </div>
       </div>`).join("") || '<p class="text-xs text-[#796b60]">신고가 없습니다.</p>';
-    } catch(e) { showNotice(e.message || "관리자 정보를 불러오지 못했습니다."); }
+    } catch(e) {
+      if (seq !== loadSeq) return;
+      // 이미 대시보드가 떠 있으면 검색 오류로 화면 전체를 숨기지 않고 알림만 띄웁니다.
+      if (loaded) toast(e.message || "검색하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      else showNotice(e.message || "관리자 정보를 불러오지 못했습니다.");
+    } finally { if (seq === loadSeq) setSearchBusy(false); }
   }
 
   let actionInFlight = false;
